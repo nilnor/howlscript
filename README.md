@@ -59,6 +59,7 @@ local howlscript = require('howlscript')
 -- on failure: nil, the formatted message, and { line, col, len, message }
 local lua, err, details = howlscript.to_lua(source, { chunkname = '@file.howl' })
 local lua = howlscript.to_lua(source, { target = 'portable' })
+local warnings = howlscript.lint(source, { globals = { 'my_global' } })
 local f, err = howlscript.loadstring(source, '=name', env)
 local f, err = howlscript.loadfile('path/file.howl', env)
 howlscript.dofile('path/file.howl', ...)
@@ -91,6 +92,15 @@ the token the error is about.
 
 **Generated names** start with `__hs`, a prefix reserved for the compiler.
 
+**Linting:** `howlscript.lint(source, opts)` reports the names worth a second look: a
+local nothing reads, and a name that no local declares and no known global provides,
+which is how a name assigned in a block and read after it shows up. Each warning is
+`{ kind, name, line, col, len, message }`, in the order they come in the source, with
+the column counting characters. A source that doesn't compile has no warnings to
+give, and returns the compile error as `to_lua` does. `opts.globals` names globals
+that aren't mistakes, and `opts.presets` the sets to take them from: `lua`, by
+default, and `busted`.
+
 ## The howlscript command
 
 ```sh
@@ -98,6 +108,7 @@ howlscript compile file.howl            # writes file.lua next to it
 howlscript compile -p file.howl         # prints the Lua instead
 howlscript compile -e 'f = (a) -> a + 1'
 howlscript compile -t 5.4 file.howl     # for Lua 5.4, whichever Lua runs it
+howlscript lint file.howl               # the names worth a second look
 howlscript run script.howl arg1 arg2    # can require .howl modules
 howlscript script.howl arg1 arg2        # the same
 howlscript help compile                 # a command's options
@@ -106,7 +117,9 @@ howlscript --version
 
 `compile` also reads stdin, writes to a file given with `-o`, compiles for the
 target given with `-t` (`--target`), and doubles as a syntax check: it exits with 1
-if an input doesn't compile. `run` runs a file, `-e` code or
+if an input doesn't compile. `lint` writes one line per warning, exiting with 1 when
+there are any; `-g` (`--globals`) names globals that aren't mistakes, and `--preset`
+takes the sets it knows, `lua` and `busted`. `run` runs a file, `-e` code or
 stdin, with the arguments in `arg` and `...` as the `lua` command passes them. A file
 given instead of a command runs too, so a script starting with
 `#!/usr/bin/env howlscript` can be made executable and run directly.

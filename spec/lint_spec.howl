@@ -1,0 +1,138 @@
+-- Copyright 2026 Nils Nordman
+-- License: MIT (see LICENSE.md at the top-level directory of the distribution)
+
+-- The linter: the locals nothing reads, and the names that are neither locals nor
+-- known globals.
+
+howlscript = require('howlscript')
+{:lint} = require('spec.support')
+
+describe 'the linter', ->
+  describe 'unused locals', ->
+    it 'reports a local nothing reads', ->
+      assert.same {"1:1: unused local 'x'"}, lint('x = 1')
+
+    it 'says nothing about a local that is read', ->
+      assert.same {}, lint([[
+        x = 1
+        print(x)
+      ]])
+
+    it 'leaves _ alone, as it stands for a value nothing uses', ->
+      assert.same {}, lint('_ = 1')
+
+    it 'reports a parameter and a loop variable as such', ->
+      assert.same {
+        "1:1: unused local 'f'",
+        "1:6: unused parameter 'a'",
+        "2:5: unused loop variable 'i'",
+      }, lint([[
+        f = (a) -> 1
+        for i = 1, 3 do print('x')
+      ]])
+
+    it 'reports a name assigned but never read', ->
+      assert.same {"1:1: unused local 'x'"}, lint([[
+        local x
+        x = 1
+      ]])
+
+    describe 'classes', ->
+      it 'says nothing about the self of a class body', ->
+        assert.same {}, lint([[
+          class Stream
+            read: => @text
+        ]])
+
+      it 'takes a class ending a file or a function as its value', ->
+        assert.same {}, lint([[
+          class A
+            x: 1
+        ]])
+        assert.same {"1:1: unused local 'f'"}, lint([[
+          f = ->
+            class B
+              x: 1
+        ]])
+
+      it 'reports a class nothing uses', ->
+        assert.same {"1:1: unused local 'A'"}, lint([[
+          class A
+            x: 1
+
+          y = 2
+          print(y)
+        ]])
+
+  describe 'unknown globals', ->
+    it 'reports a name no local declares', ->
+      assert.same {"1:7: unknown global 'nope'"}, lint('print(nope)')
+
+    it 'knows the globals of Lua', ->
+      assert.same {}, lint("print(table.concat({'a'}), os.time(), type(print))")
+
+    it 'takes the globals of a preset', ->
+      assert.same {"1:1: unknown global 'describe'"}, lint([[
+        describe 'the linter', ->
+          nil
+      ]])
+      assert.same {}, lint([[
+        describe 'the linter', ->
+          it 'knows busted', ->
+            nil
+      ]], presets: {'lua', 'busted'})
+
+    it 'takes the globals it is given', ->
+      assert.same {"1:7: unknown global 'my_custom_global'"}, lint('print(my_custom_global)')
+      assert.same {}, lint('print(my_custom_global)', globals: {'my_custom_global'})
+
+    it 'reports a name assigned in a block and read after it', ->
+      assert.same {
+        "1:1: unused local 'h'",
+        "3:5: unused local 'tmp'",
+        "4:9: unknown global 'tmp'; a local of that name was declared on line 3",
+      }, lint([[
+        h = ->
+          do
+            tmp = 1
+          print(tmp)
+      ]])
+
+    it 'says nothing about a local that ended in another function', ->
+      assert.same {
+        "3:5: unused local 'tmp'",
+        "4:14: unknown global 'tmp'",
+      }, lint([[
+        f = ->
+          do
+            tmp = 1
+        g = -> print(tmp)
+        f()
+        g()
+      ]])
+
+    it 'gives the column in characters, as the compile errors do', ->
+      assert.same {"1:16: unknown global 'nope'"}, lint("print('héllo', nope)")
+
+    it 'reports the warnings in the order they come', ->
+      assert.same {
+        "1:1: unused local 'a'",
+        "2:1: unused local 'b'",
+        "3:7: unknown global 'c'",
+      }, lint([[
+        a = 1
+        b = 2
+        print(c)
+      ]])
+
+  describe 'a source that does not compile', ->
+    it 'gives the compile error rather than warnings', ->
+      warnings, err = howlscript.lint('x = 1 +')
+      assert.is_nil warnings
+      assert.match err, 'unexpected end of input'
+
+    it 'reports an unknown target', ->
+      assert.raises("unknown target 'ruby'", -> howlscript.lint('x = 1', target: 'ruby'))
+
+    it 'reports an unknown preset', ->
+      assert.raises("unknown globals preset 'nothing'", -> howlscript.lint('x = 1', presets: {'nothing'}))

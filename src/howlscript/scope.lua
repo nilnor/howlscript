@@ -19,10 +19,14 @@ local function new(parent)
   }, Scope)
 end
 
-function Scope:declare(name, line)
-  local decl = { line = line, name = name }
+-- Declares the local `name`, by default without a column or a kind, which the
+-- linter reports (see linter.lua).
+function Scope:declare(name, line, col, what)
+  local decl = { line = line, name = name, col = col, what = what }
   self.names[name] = decl
   self.order[#self.order + 1] = decl
+  -- the linter records what a scope declares, as it goes (see linter.lua)
+  if self.usage then self.usage:declare(self, decl) end
   return decl
 end
 

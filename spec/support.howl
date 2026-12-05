@@ -32,6 +32,13 @@ run = (src, env = {}, ...) ->
   error(err, 0) unless f
   f(...)
 
+-- The linter's warnings for a source, as 'line:col: message' lines, raising the
+-- compile error when the source doesn't compile.
+lint = (src, opts) ->
+  warnings, err = howlscript.lint(dedent(src), opts or {})
+  error(err, 0) unless warnings
+  ["#{w.line}:#{w.col}: #{w.message}" for w in *warnings]
+
 -- Calls f with the path of a temporary file holding contents, removing it after.
 with_tmpfile = (contents, f) ->
   path = os.tmpname()
@@ -42,4 +49,4 @@ with_tmpfile = (contents, f) ->
   os.remove(path)
   error(err, 0) unless ok
 
-{ :dedent, :compile, :compile_error, :run, :with_tmpfile }
+{ :dedent, :compile, :compile_error, :run, :lint, :with_tmpfile }

@@ -5,9 +5,10 @@
 -- use, so that the specs can run it.
 
 local howlscript = require('howlscript')
+local linter = require('howlscript.linter')
 local targets = require('howlscript.targets')
 
-local format, match, sub = string.format, string.match, string.sub
+local format, match, sub, gmatch = string.format, string.match, string.sub, string.gmatch
 local unpack = table.unpack or unpack -- LuaJIT has only the global
 
 local USAGE = [[
@@ -16,6 +17,7 @@ Usage: howlscript <command> [<arg>]...
 
 Commands:
   compile  compile Howlscript to Lua
+  lint     report the names worth a second look
   run      run Howlscript
   help     show the help for a command
 
@@ -41,6 +43,21 @@ compile.
                        for Lua that loads on all of them
   -e, --eval <code>    compile <code>
   -h, --help           show this help
+]],
+
+  lint = [[
+Usage: howlscript lint [options] (<file>|-e <code>|-)...
+
+Reports the names worth a second look in each input: a local that nothing reads,
+and a name that no local declares and no known global provides, which is how a name
+assigned in a block and read after it shows up. Each warning is one line,
+'file:line:col: message'. Exits with 1 if an input doesn't compile or has warnings.
+
+  -e, --eval <code>     lint <code>
+  -g, --globals <list>  comma-separated names that are globals rather than mistakes
+      --preset <list>   comma-separated sets of known globals to take, 'lua' by
+                        default; 'busted' adds the globals its specs run with
+  -h, --help            show this help
 ]],
 
   run = [[
@@ -196,7 +213,80 @@ local function run(args, io_)
   return 0
 end
 
-local commands = { compile = compile, run = run }
+-- Splits a comma-separated list of names, dropping the spaces around them.
+local function names_of(text, into)
+  for name in gmatch(text, '[^,]+') do
+    into[#into + 1] = match(name, '^%s*(.-)%s*$')
+  end
+  return into
+end
+
+local function lint(args, io_)
+  local inputs, presets, globals = {}, { 'lua' }, {}
+  local i = 1
+  while i <= #args do
+    local a = args[i]
+    if a == '-h' or a == '--help' then
+      io_.out:write(HELP.lint)
+      return 0
+    elseif a == '--preset' or a == '-g' or a == '--globals' then
+      i = i + 1
+      if not args[i] then return failed(io_, a .. ' needs an argument') end
+      if a == '--preset' then
+        names_of(args[i], presets)
+      else
+        names_of(args[i], globals)
+      end
+    elseif a == '-e' or a == '--eval' then
+      i = i + 1
+      if not args[i] then return failed(io_, a .. ' needs an argument') end
+      inputs[#inputs + 1] = { name = '(eval)', code = args[i] }
+    elseif a == '-' then
+      inputs[#inputs + 1] = { name = '(stdin)', stdin = true }
+    elseif sub(a, 1, 1) == '-' then
+      return failed(io_, format("unknown option '%s' for lint", a))
+    else
+      inputs[#inputs + 1] = { name = a, path = a }
+    end
+    i = i + 1
+  end
+  if #inputs == 0 then return failed(io_, 'lint needs a file, -e <code> or -') end
+  for _, name in ipairs(presets) do
+    if not linter.presets[name] then
+      return failed(io_, format("unknown globals preset '%s' (lua, busted)", name))
+    end
+  end
+
+  local status = 0
+  for _, input in ipairs(inputs) do
+    local code, err = input.code, nil
+    if input.stdin then
+      code = io_.stdin:read('*a')
+    elseif input.path then
+      code, err = read_file(input.path)
+    end
+    if code then
+      local chunkname = input.path and '@' .. input.path or '=' .. input.name
+      local warnings, compile_err = howlscript.lint(code,
+        { chunkname = chunkname, presets = presets, globals = globals })
+      if not warnings then
+        io_.err:write(compile_err, '\n')
+        status = 1
+      else
+        for _, w in ipairs(warnings) do
+          io_.out:write(format('%s:%d:%d: %s\n', input.name, w.line, w.col, w.message))
+          status = 1
+        end
+      end
+    else
+      io_.err:write('howlscript: ', err, '\n')
+      status = 1
+    end
+  end
+  return status
+end
+
+local commands = { compile = compile, lint = lint, run = run }
 
 -- Runs the command given by args (as in Lua's arg, from index 1), reading and
 -- writing the given streams, which default to io's. Returns the exit status.

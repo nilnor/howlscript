@@ -6,6 +6,7 @@
 local lexer = require('howlscript.lexer')
 local parser = require('howlscript.parser')
 local compiler = require('howlscript.compiler')
+local linter = require('howlscript.linter')
 local errors = require('howlscript.errors')
 local targets = require('howlscript.targets')
 
@@ -44,6 +45,16 @@ local function to_lua(source, opts)
     return nil, errors.format(result, source, opts.chunkname), err
   end
   error('howlscript: internal compiler error: ' .. tostring(result), 0)
+end
+
+-- Lints Howlscript source, returning the warnings: a list of
+-- { kind, name, line, col, len, message }, in the order they come in the source.
+-- When the source doesn't compile there are no warnings to give, and this returns
+-- nil, the error message and the error as to_lua does. `opts.globals` names more
+-- globals than the presets, and `opts.presets` the sets to take them from (`lua` by
+-- default, and `busted`).
+local function lint(source, opts)
+  return linter.lint(source, opts)
 end
 
 -- Like Lua's loadstring: returns a function running the source, or nil and an
@@ -121,6 +132,7 @@ end
 return {
   version = '0.5.0',
   to_lua = to_lua,
+  lint = lint,
   loadstring = hs_loadstring,
   loadfile = hs_loadfile,
   dofile = hs_dofile,

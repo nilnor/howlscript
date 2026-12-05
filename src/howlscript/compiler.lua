@@ -275,10 +275,11 @@ Compiler.__index = Compiler
 -- the stmt_<Kind> and e_<Kind> methods by node kind, filled in at the end
 local stmt_handlers, expr_handlers = {}, {}
 
-local function new(source, target)
+local function new(source, target, usage)
   return setmetatable({
     E = Emitter.new(source),
     target = target, -- what the Lua compiled for supports (see targets.lua)
+    usage = usage,   -- the linter's record of names, when it's collecting (see linter.lua)
     n_tmp = 0,
     with_stack = {},
     cls = nil,     -- the class being compiled: { c, b, p, method, static, accessor }
@@ -314,9 +315,13 @@ end
 function Compiler:push_scope()
   self.scope = Scope.new(self.scope)
   self.scope.fn = self.fn
+  self.scope.usage = self.usage
 end
 
 function Compiler:pop_scope()
+  -- the linter needs to know where a scope ended, to point at a local that ended
+  -- before a name read after it
+  if self.usage then self.usage:end_scope(self.scope, self.E.line) end
   self.scope = self.scope.parent
 end
 
@@ -326,9 +331,9 @@ function Compiler:check_name(name, n)
   end
 end
 
-function Compiler:declare_all(names, line)
+function Compiler:declare_all(names, n)
   for _, name in ipairs(names) do
-    self.scope:declare(name, line)
+    self.scope:declare(name, n.line, n.col)
   end
 end
 
@@ -344,12 +349,16 @@ function Compiler:bind(name, n, what)
         what, name, decl.line), n, #name)
     end
   end
-  self.scope:declare(name, n.line)
+  self.scope:declare(name, n.line, n.col, what)
 end
 
 function Compiler:need_self(n)
-  if not self.scope:lookup('self') then
+  local decl = self.scope:lookup('self')
+  if not decl then
     self:error("'@' refers to self, but there's none here; methods are defined with '=>'", n)
+  elseif self.usage then
+    -- '@x' reads self without a name of its own
+    self.usage:read('self', decl, self.scope, n)
   end
 end
 
@@ -583,7 +592,7 @@ function Compiler:stmt_If(s, sink)
     end
     if #fresh > 0 then
       E:w('local ' .. concat(fresh, ', ') .. '; ')
-      self:declare_all(fresh, s.line)
+      self:declare_all(fresh, s)
     end
   end
 
@@ -1312,7 +1321,7 @@ function Compiler:assign_attributed(s)
     E:w('local ' .. concat(declared, ', ') .. ' = ')
     self:expr_list(values)
   end
-  self:declare_all(names, s.line)
+  self:declare_all(names, s)
   self:mark_consts(names, consts)
 end
 
@@ -1365,7 +1374,7 @@ function Compiler:stmt_Assign(s, consts)
     E:w(' = ')
     self:expr_list(exprs)
   end, assigned) then
-    self:declare_all(fresh, s.line)
+    self:declare_all(fresh, s)
     return
   end
 
@@ -1377,7 +1386,7 @@ function Compiler:stmt_Assign(s, consts)
       for i, name in ipairs(fresh) do
         -- parameters and loop variables in the value may still use the name, and
         -- functions in it may read it (see e_Name)
-        decls[i] = self.scope:declare(name, s.line)
+        decls[i] = self.scope:declare(name, s.line, s.col)
         decls[i].assigning = self.fn
         decls[i].const = consts[name]
       end
@@ -1402,7 +1411,7 @@ function Compiler:stmt_Assign(s, consts)
   E:w(' = ')
   self:expr_list(values)
   -- names are visible after the statement, not in its own right-hand side
-  self:declare_all(fresh, s.line)
+  self:declare_all(fresh, s)
   self:mark_consts(fresh, consts)
 end
 
@@ -1504,7 +1513,7 @@ function Compiler:destructure(s)
       if i > 1 then E:w(', ') end
       self:expr(leaf.value)
     end
-    self:declare_all(fresh, s.line)
+    self:declare_all(fresh, s)
     return
   end
 
@@ -1545,7 +1554,7 @@ function Compiler:destructure(s)
     self:expr(leaf.value)
   end
   E:w(' end')
-  self:declare_all(fresh, s.line)
+  self:declare_all(fresh, s)
 end
 
 function Compiler:stmt_Update(s)
@@ -1585,7 +1594,7 @@ function Compiler:stmt_Update(s)
       if self.fn.loop then self:per_iteration_error(target, true) end
       E:w('local ' .. target.v .. ' = ')
       self:expr({ k = 'Binop', op = s.op, l = target, r = s.value, op_tok = s.op_tok })
-      self.scope:declare(target.v, s.line)
+      self.scope:declare(target.v, s.line, s.col)
       return
     end
     self:check_not_const(target)
@@ -1679,7 +1688,7 @@ function Compiler:stmt_Local(s)
     E:w(' = ')
     self:expr_list(s.values)
   end
-  self:declare_all(names, s.line)
+  self:declare_all(names, s)
   self:mark_consts(names, consts)
 end
 
@@ -1831,7 +1840,7 @@ function Compiler:stmt_Class(s)
   E:stmt(s.line)
   if self.scope:is_fresh(name) then
     E:w('local ' .. name .. '; ')
-    self.scope:declare(name, s.line)
+    self.scope:declare(name, s.line, s.col)
   else
     self:check_not_const({ v = name, line = s.name_tok.line, col = s.name_tok.col })
   end
@@ -1847,11 +1856,13 @@ function Compiler:stmt_Class(s)
   self:push_scope()
   -- declared before the body's locals, so that assigning self is an error rather
   -- than a new local
-  self.scope:declare('self', s.line).class = true
+  -- the body's self is the class itself, written through in the generated code
+  -- rather than read in the source, so the linter has nothing to say about it
+  self.scope:declare('self', s.line, s.col, 'parameter').class = true
   local locals, assigning_lines = class_locals(s.body, self.scope)
   if #locals > 0 then
     E:w('; local ' .. concat(locals, ', '))
-    self:declare_all(locals, s.line)
+    self:declare_all(locals, s)
     -- nil until their assignments run, so until then only functions may read them
     for _, name in ipairs(locals) do
       local decl = self.scope.names[name]
@@ -2026,6 +2037,7 @@ function Compiler:e_Name(e)
     end
   end
   self.E:w(e.v)
+  if self.usage then self.usage:read(e.v, decl, self.scope, e) end
 end
 
 function Compiler:e_Self(e)
@@ -2354,7 +2366,7 @@ function Compiler:func(e, no_return)
   local saved_fn = self.fn
   self.fn = { vararg = vararg }
   self:push_scope()
-  if e.fat then self.scope:declare('self', e.line) end
+  if e.fat then self.scope:declare('self', e.line, e.col, 'parameter') end
   for _, p in ipairs(e.params) do
     if p.name then self:bind(p.name, p.tok, 'parameter') end
   end
@@ -2383,12 +2395,13 @@ for name, method in pairs(Compiler) do
 end
 
 -- Compiles for the Lua `target` describes (see targets.lua), by default the running
--- one.
-local function compile(stmts, source, target)
-  local c = new(source, target or runtime)
+-- one. `usage`, when given, records the names the source uses, for the linter.
+local function compile(stmts, source, target, usage)
+  local c = new(source, target or runtime, usage)
   c.fn = { vararg = true }
   c.scope = Scope.new(nil)
   c.scope.fn = c.fn
+  c.scope.usage = usage
   c:block(stmts, IMPLICIT_RETURN)
   local lua = c.E:result()
   local body = lua

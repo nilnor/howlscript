@@ -93,6 +93,44 @@ describe 'the howlscript command', ->
         {command({'compile', '-o', 'out.lua', 'a.howl', 'b.howl'})}
       assert.same {1, '', 'howlscript: -e needs an argument\n'}, {command({'compile', '-e'})}
 
+  describe 'lint', ->
+    it 'reports the warnings for -e code and stdin, and exits with 1', ->
+      assert.same {1, "(eval):1:1: unused local 'x'\n", ''}, {command({'lint', '-e', 'x = 1'})}
+      assert.same {1, "(stdin):1:7: unknown global 'nope'\n", ''},
+        {command({'lint', '-'}, 'print(nope)')}
+
+    it 'says nothing and exits with 0 when there are none', ->
+      assert.same {0, '', ''}, {command({'lint', '-e', "print(table.concat({'a'}))"})}
+
+    it 'names the file and gives the column in characters', ->
+      with_tmpfile "print('héllo', nope)", (path) ->
+        status, out = command({'lint', path})
+        assert.equals 1, status
+        assert.equals "#{path}:1:16: unknown global 'nope'\n", out
+
+    it 'reports several files, going on after one that does not compile', ->
+      with_howl_file 'x = 1 +', (bad) ->
+        with_howl_file 'y = 2', (good) ->
+          status, out, err = command({'lint', bad, good})
+          assert.same {1, "#{good}:1:1: unused local 'y'\n"}, {status, out}
+          assert.match err, '^' .. bad:gsub('%p', '%%%0') .. ':1:8: '
+
+    it 'takes the globals from --preset and -g', ->
+      with_tmpfile "describe 'x', ->\n  nil", (path) ->
+        _, out = command({'lint', path})
+        assert.match out, "unknown global 'describe'"
+        assert.same {0, '', ''}, {command({'lint', '--preset', 'lua,busted', path})}
+        assert.same {0, '', ''}, {command({'lint', '-g', 'describe', path})}
+
+    it 'reports bad options, an unknown preset, a missing file and no inputs', ->
+      assert.same {1, '', "howlscript: unknown globals preset 'nothing' (lua, busted)\n"},
+        {command({'lint', '--preset', 'nothing', '-'}, 'x = 1')}
+      assert.same {1, '', "howlscript: unknown option '-x' for lint\n"}, {command({'lint', '-x'})}
+      assert.same {1, '', 'howlscript: --preset needs an argument\n'}, {command({'lint', '--preset'})}
+      assert.same {1, '', 'howlscript: lint needs a file, -e <code> or -\n'}, {command({'lint'})}
+      status, _, err = command({'lint', '/no/such/file.howl'})
+      assert.same {1, true}, {status, err:match('^howlscript: /no/such/file.howl') != nil}
+
   describe 'run', ->
     saved_arg = nil
 
