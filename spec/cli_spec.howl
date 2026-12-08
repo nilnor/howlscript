@@ -122,6 +122,11 @@ describe 'the howlscript command', ->
         assert.same {0, '', ''}, {command({'lint', '--preset', 'lua,busted', path})}
         assert.same {0, '', ''}, {command({'lint', '-g', 'describe', path})}
 
+    it 'takes exactly the presets given, so --preset busted drops the Lua globals', ->
+      assert.same {1, "(eval):1:1: unknown global 'print'\n", ''},
+        {command({'lint', '--preset', 'busted', '-e', 'print(1)'})}
+      assert.same {0, '', ''}, {command({'lint', '--preset', 'lua,busted', '-e', 'print(1)'})}
+
     it 'reports bad options, an unknown preset, a missing file and no inputs', ->
       assert.same {1, '', "howlscript: unknown globals preset 'nothing' (lua, busted)\n"},
         {command({'lint', '--preset', 'nothing', '-'}, 'x = 1')}

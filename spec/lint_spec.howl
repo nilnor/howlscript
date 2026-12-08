@@ -37,6 +37,13 @@ describe 'the linter', ->
         x = 1
       ]])
 
+    it 'says nothing about a self read through @, which has no name to mark it used', ->
+      assert.same {}, lint('f = => 42\nprint(f)')
+      assert.same {}, lint([[
+        class C
+          m: => 42
+      ]])
+
     describe 'classes', ->
       it 'says nothing about the self of a class body', ->
         assert.same {}, lint([[
@@ -81,6 +88,11 @@ describe 'the linter', ->
           it 'knows busted', ->
             nil
       ]], presets: {'lua', 'busted'})
+
+    it 'takes exactly the presets given, so a lone preset replaces the default', ->
+      -- 'busted' on its own drops the Lua globals, so print is unknown
+      assert.same {"1:1: unknown global 'print'"}, lint('print(1)', presets: {'busted'})
+      assert.same {}, lint('print(1)', presets: {'lua', 'busted'})
 
     it 'takes the globals it is given', ->
       assert.same {"1:7: unknown global 'my_custom_global'"}, lint('print(my_custom_global)')

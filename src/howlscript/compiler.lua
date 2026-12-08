@@ -1858,7 +1858,8 @@ function Compiler:stmt_Class(s)
   -- than a new local
   -- the body's self is the class itself, written through in the generated code
   -- rather than read in the source, so the linter has nothing to say about it
-  self.scope:declare('self', s.line, s.col, 'parameter').class = true
+  local body_self = self.scope:declare('self', s.line, s.col, 'parameter')
+  body_self.class, body_self.implicit = true, true
   local locals, assigning_lines = class_locals(s.body, self.scope)
   if #locals > 0 then
     E:w('; local ' .. concat(locals, ', '))
@@ -2366,7 +2367,9 @@ function Compiler:func(e, no_return)
   local saved_fn = self.fn
   self.fn = { vararg = vararg }
   self:push_scope()
-  if e.fat then self.scope:declare('self', e.line, e.col, 'parameter') end
+  -- '@x' reads the self a method takes implicitly, which nothing can name to mark
+  -- it used, so the linter leaves it (see linter.lua's implicit check)
+  if e.fat then self.scope:declare('self', e.line, e.col, 'parameter').implicit = true end
   for _, p in ipairs(e.params) do
     if p.name then self:bind(p.name, p.tok, 'parameter') end
   end

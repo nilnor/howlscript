@@ -55,8 +55,9 @@ assigned in a block and read after it shows up. Each warning is one line,
 
   -e, --eval <code>     lint <code>
   -g, --globals <list>  comma-separated names that are globals rather than mistakes
-      --preset <list>   comma-separated sets of known globals to take, 'lua' by
-                        default; 'busted' adds the globals its specs run with
+      --preset <list>   comma-separated sets of known globals to take, exactly:
+                        'lua' (the Lua globals) if none given; 'busted' covers the
+                        globals specs run with, so name both as lua,busted
   -h, --help            show this help
 ]],
 
@@ -222,7 +223,9 @@ local function names_of(text, into)
 end
 
 local function lint(args, io_)
-  local inputs, presets, globals = {}, { 'lua' }, {}
+  -- presets stays nil until --preset is given, so that 'lua' is only the default
+  -- when no preset is named, matching howlscript.lint's opts.presets
+  local inputs, presets, globals = {}, nil, {}
   local i = 1
   while i <= #args do
     local a = args[i]
@@ -233,6 +236,7 @@ local function lint(args, io_)
       i = i + 1
       if not args[i] then return failed(io_, a .. ' needs an argument') end
       if a == '--preset' then
+        if not presets then presets = {} end
         names_of(args[i], presets)
       else
         names_of(args[i], globals)
@@ -251,6 +255,7 @@ local function lint(args, io_)
     i = i + 1
   end
   if #inputs == 0 then return failed(io_, 'lint needs a file, -e <code> or -') end
+  presets = presets or { 'lua' }
   for _, name in ipairs(presets) do
     if not linter.presets[name] then
       return failed(io_, format("unknown globals preset '%s' (lua, busted)", name))

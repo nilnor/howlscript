@@ -125,8 +125,9 @@ local function warn(usage, known, source)
 
   for _, decl in ipairs(usage.decls) do
     -- '_' stands for a value nothing uses, as it does for a name no one reads, and
-    -- a class body's self is written through in the generated code, not read here
-    if not decl.used and decl.name ~= '_' and not decl.class then
+    -- an implicit self (a class body's, or a '=>' method's) is read through '@' and
+    -- cannot be named to mark it used, so neither is reported
+    if not decl.used and decl.name ~= '_' and not decl.implicit then
       add('unused', decl.name, decl.line, decl.col, #decl.name,
         format("unused %s '%s'", decl.what or 'local', decl.name))
     end
