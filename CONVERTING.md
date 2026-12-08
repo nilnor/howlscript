@@ -782,6 +782,9 @@ Howlscript also reports mistakes that MoonScript 0.5.0 compiles without complain
   is always `'a'`.
 - **A class body's local read before its assignment,** outside a function, as in
   `width: defaults.width` above `defaults = {width: 80}`, where it's still `nil`.
+- **A key given twice** in a table, a call's named arguments or a class, as in
+  `{a: 1, a: 2}` or a method defined twice, where the later one silently replaces
+  the earlier one.
 
 ### Left out
 

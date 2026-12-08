@@ -524,6 +524,28 @@ describe 'classes', ->
       assert.match compile_error('class A\n  get x: => 1\n  set x: (v) =>\n  get x: => 2'),
         "4:7: 'get x' is already given on line 2 of this class"
 
+    it 'reject a member given twice', ->
+      assert.match compile_error('class A\n  m: => 1\n  n: 2\n  m: => 2'),
+        "4:3: 'm' is already defined on line 2 of this class"
+      assert.match compile_error("class A\n  'a b': 1\n  \"a b\": 2"),
+        "3:3: 'a b' is already defined on line 2 of this class"
+      assert.match compile_error("class A\n  x = 1\n  :x\n  x: 2"),
+        "4:3: 'x' is already defined on line 3 of this class"
+      assert.match compile_error("class A\n  'é': 1\n  'é': 2"),
+        "3:3: 'é' is already defined on line 2 of this class"
+
+    it 'reject a class variable given twice', ->
+      assert.match compile_error('class A\n  @m: 1\n  @m: 2'),
+        "3:3: '@m' is already defined on line 2 of this class"
+
+    it 'take a member and a class variable of the same name', ->
+      assert.same {1, 2}, run([[
+        class A
+          @m: 1
+          m: 2
+        {A.m, A().m}
+      ]])
+
     it 'reject a name both a property and a member in a class', ->
       assert.match compile_error('class A\n  x: 1\n  get x: => 2'),
         "'x' is already defined on line 2 of this class"

@@ -344,6 +344,11 @@ describe 'calls', ->
     it 'reject positional arguments after named ones', ->
       assert.match compile_error('f(a: 1, 2)'), 'positional arguments must come before the named ones'
 
+    it 'reject a named argument given twice', ->
+      assert.match compile_error('f(x: 1, y: 2, x: 3)'), "1:15: 'x' is already given on line 1 of these named arguments"
+      assert.match compile_error('f(\n  x: 1\n  :x\n)'), "3:3: 'x' is already given on line 2 of these named arguments"
+      assert.match compile_error('f 1, x: 1, x: 2'), "'x' is already given on line 1 of these named arguments"
+
     it 'need braces for nested tables', ->
       assert.match compile_error('f(title: get: 1)'), 'wrap the value in {}'
 

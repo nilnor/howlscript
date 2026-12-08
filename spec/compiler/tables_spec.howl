@@ -56,6 +56,20 @@ describe 'tables', ->
     assert.match compile_error("{a:'x'}"), "add a space after ':'"
     assert.match compile_error('{a:b}'), 'method reference without a call'
 
+  it 'reject a key given twice', ->
+    assert.match compile_error('{a: 1, b: 2, a: 3}'), "1:14: 'a' is already given on line 1 of this table"
+    assert.match compile_error("{\n  a: 1\n  'a': 2\n}"), "3:3: 'a' is already given on line 2 of this table"
+    assert.match compile_error('{:a, a: 2}'), "'a' is already given on line 1 of this table"
+    assert.match compile_error('{a: 1, ["a"]: 2}'), "'a' is already given on line 1 of this table"
+    assert.match compile_error("{'é': 1, \"é\": 2}"), "1:10: 'é' is already given on line 1 of this table"
+
+  it 'leave keys alone that only have a value when the code runs', ->
+    assert.same {a: 2, [2]: 'x'}, run([[
+      k = 'a'
+      {a: 1, [k]: 2, [2]: 'x', [1 + 1]: 'x'}
+    ]])
+    assert.same {x: 2}, run('k = "x"\n{"#{k}": 1, "#{k}": 2}')
+
   it 'can hold functions with blocks', ->
     assert.equals 5, run([[
       t = {
