@@ -104,10 +104,10 @@ text = "All you need is a Lua, LuaJIT 2.1 or Lua 5.2 to 5.5, and LuaRocks."
 
 [[extra.start.steps]]
 title = "Install"
-text = "Howlscript isn't on luarocks.org yet, so point LuaRocks at its rockspec."
+text = "LuaRocks installs it from luarocks.org, for the Lua it is set up for."
 code = '''
 ```sh
-luarocks install https://raw.githubusercontent.com/nilnor/howlscript/v0.5.0/howlscript-0.5.0-1.rockspec
+luarocks install howlscript
 ```
 '''
 

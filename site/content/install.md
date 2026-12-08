@@ -14,12 +14,8 @@ Howlscript itself is plain Lua, so there's nothing to build.
 
 ## With LuaRocks
 
-Howlscript isn't on luarocks.org yet, but LuaRocks can install it straight from its
-rockspec on GitHub:
-
 ```sh
-luarocks install \
-  https://raw.githubusercontent.com/nilnor/howlscript/v0.5.0/howlscript-0.5.0-1.rockspec
+luarocks install howlscript
 ```
 
 That installs the `howlscript` command and the Lua module `howlscript`. The command
@@ -89,8 +85,7 @@ of its own as it needs MoonScript 0.5.0 and lpeg (which LuaRocks compiles, so it
 needs a C compiler). Install Howlscript first, as above, and then:
 
 ```sh
-luarocks install \
-  https://raw.githubusercontent.com/nilnor/howlscript/v0.5.0/howlscript-moon-convert-0.5.0-1.rockspec
+luarocks install howlscript-moon-convert
 ```
 
 From a checkout, that's `luarocks make howlscript-moon-convert-scm-1.rockspec`.

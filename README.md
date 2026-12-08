@@ -38,10 +38,10 @@ More at [howlscript.io](https://howlscript.io).
 
 ## Installing
 
-With LuaRocks, from the release's rockspec or a checkout:
+With LuaRocks, from luarocks.org or from a checkout:
 
 ```sh
-luarocks install https://raw.githubusercontent.com/nilnor/howlscript/v0.5.0/howlscript-0.5.0-1.rockspec
+luarocks install howlscript
 luarocks make howlscript-scm-1.rockspec
 ```
 
@@ -146,6 +146,7 @@ scripts/run-specs 5.4 spec/lexer_spec.howl # under one, for one file
 scripts/site serve                         # serves the website on http://127.0.0.1:1111
 scripts/make-release                       # the release archives in dist/, from HEAD
 scripts/make-vscode                        # the VS Code extension in dist/
+scripts/publish-luarocks                   # the release's rocks on luarocks.org
 ```
 
 **Releasing:** the version is `version` in `src/howlscript/init.lua`, and each
@@ -155,6 +156,17 @@ release has its rockspecs, `howlscript-<version>-1.rockspec` and
 `.zip` from a commit (HEAD by default), and loads them under each Lua from
 `setup-lua`. They hold the module's Lua files, REFERENCE.md and LICENSE.md. The
 archives go on the GitHub release for the tag.
+
+`publish-luarocks` then puts the release on luarocks.org, `howlscript` first and then
+`howlscript-moon-convert`, which depends on it. It checks that the tag is on origin
+and holds both rockspecs unchanged, lints them and packs their `.src.rock`s, which is
+what makes the tag have to be pushed first: a `.src.rock` holds what the tag points
+at. The API key comes from `LUAROCKS_API_KEY`, where
+[luarocks.org's account settings](https://luarocks.org/settings/api-keys) issue one;
+`--dry-run` does everything but upload, and `--force` replaces a revision an earlier
+upload got wrong. With the rocks published, `luarocks install howlscript` finds them
+in luarocks.org's root manifest, which is what the install pages above tell people to
+run.
 
 The VS Code extension, in `editors/vscode`, shares the version and uses the site's
 grammar, `site/grammars/howl.tmLanguage.json`. `make-vscode` copies the grammar and

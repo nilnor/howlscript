@@ -1,0 +1,121 @@
+#! /bin/sh
+#
+# Copyright 2026 Nils Nordman
+# License: MIT (see LICENSE.md at the top-level directory of the distribution)
+#
+# Publishes a release to luarocks.org: the howlscript rock and then
+# howlscript-moon-convert, which depends on the other, so the two go in that order.
+# The version is the module's `version` by default, or the one given.
+#
+# Checks the release is there to publish first: a clean working tree, the tag
+# v<version> on origin, and both <rock>-<version>-1.rockspec files in that tag and
+# unchanged since it, which is what luarocks.org gets to serve. Then `luarocks lint`
+# each rockspec and packs its .src.rock, which fetches the tag from GitHub.
+#
+# --dry-run does all that without uploading, as luarocks upload has no dry run of its
+# own. --force goes to luarocks upload, to replace a revision an earlier upload got
+# wrong; a new release of its own bumps the revision in its rockspecs instead.
+#
+# The API key is taken from LUAROCKS_API_KEY, so it stays out of the shell history;
+# without it, luarocks uses the key it stored from an earlier --api-key.
+# https://luarocks.org/settings/api-keys issues one, for the account that owns the
+# rocks. Run this after pushing the tag, as the .src.rock holds what the tag points at.
+
+set -eu
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+cd "$ROOT"
+
+fail() {
+  echo "publish-luarocks: $*" >&2
+  exit 1
+}
+
+DRY_RUN=no
+FORCE=''
+VERSION=''
+for arg in "$@"; do
+  case $arg in
+    --dry-run) DRY_RUN=yes ;;
+    --force) FORCE='--force' ;;
+    -*) fail "unknown option '$arg'" ;;
+    *)
+      [ -z "$VERSION" ] || fail "more than one version given"
+      VERSION=$arg
+      ;;
+  esac
+done
+
+if [ -z "$VERSION" ]; then
+  VERSION=$(sed -n "s/^  version = '\(.*\)',$/\1/p" src/howlscript/init.lua)
+  [ -n "$VERSION" ] || fail "no version in src/howlscript/init.lua"
+fi
+TAG=v$VERSION
+
+LUAROCKS=${LUAROCKS:-$ROOT/.lua/luajit/bin/luarocks}
+[ -x "$LUAROCKS" ] || LUAROCKS=luarocks
+command -v "$LUAROCKS" > /dev/null 2>&1 || fail "no luarocks to publish with; run scripts/setup-lua"
+# packing happens in a temporary directory, so luarocks needs a path that works there
+case $LUAROCKS in
+  */*) LUAROCKS=$(CDPATH= cd -- "$(dirname -- "$LUAROCKS")" && pwd)/${LUAROCKS##*/} ;;
+esac
+
+# What luarocks.org gets is the rockspec in the tree, so it must be the one the tag
+# holds, and the tag must be where its source url says it is.
+[ -z "$(git status --porcelain --untracked-files=no)" ] ||
+  fail "the working tree has changes; commit them first"
+git rev-parse -q --verify "refs/tags/$TAG" > /dev/null || fail "there's no tag $TAG yet"
+git ls-remote --tags origin "$TAG" | grep -q . || fail "$TAG isn't on origin; push it first"
+
+ROCKS='howlscript howlscript-moon-convert'
+for rock in $ROCKS; do
+  spec=$rock-$VERSION-1.rockspec
+  [ -f "$spec" ] || fail "there's no $spec for version $VERSION"
+  git cat-file -e "$TAG:$spec" 2> /dev/null || fail "$TAG has no $spec"
+  git diff --quiet "$TAG" -- "$spec" || fail "$spec differs from $TAG's; publish what the tag holds"
+  grep -q "^version = '$VERSION-1'$" "$spec" || fail "$spec isn't version $VERSION-1"
+  grep -q "^  tag = '$TAG',$" "$spec" || fail "$spec isn't for the tag $TAG"
+done
+
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+
+for rock in $ROCKS; do
+  spec=$rock-$VERSION-1.rockspec
+  echo "$rock: lint"
+  "$LUAROCKS" lint "$spec"
+  echo "$rock: packing the .src.rock from $TAG"
+  cp "$spec" "$WORK"
+  (cd "$WORK" && "$LUAROCKS" pack "$spec" > /dev/null 2>&1) ||
+    fail "$rock didn't pack; run '$LUAROCKS pack $spec' to see why"
+done
+
+if [ "$DRY_RUN" = yes ]; then
+  echo "publish-luarocks: --dry-run, so nothing was uploaded"
+  exit 0
+fi
+
+set --
+if [ -n "${LUAROCKS_API_KEY:-}" ]; then
+  set -- --temp-key "$LUAROCKS_API_KEY"
+fi
+[ -z "$FORCE" ] || set -- "$@" "$FORCE"
+
+for rock in $ROCKS; do
+  echo "$rock: uploading $rock-$VERSION-1.rockspec"
+  "$LUAROCKS" upload "$rock-$VERSION-1.rockspec" "$@" ||
+    fail "$rock didn't upload; see luarocks' message above"
+done
+
+# luarocks.org regenerates its root manifest after a few minutes, so this can report
+# nothing while that's still happening
+echo
+for rock in $ROCKS; do
+  printf '%s: ' "$rock"
+  if "$LUAROCKS" --only-server=https://luarocks.org search "$rock" 2>&1 |
+    grep -q "$VERSION-1"; then
+    echo "has $VERSION-1"
+  else
+    echo "doesn't have $VERSION-1 yet; luarocks.org regenerates its manifest in a few minutes"
+  fi
+done
