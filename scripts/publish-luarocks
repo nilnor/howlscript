@@ -16,10 +16,12 @@
 # own. --force goes to luarocks upload, to replace a revision an earlier upload got
 # wrong; a new release of its own bumps the revision in its rockspecs instead.
 #
-# The API key is taken from LUAROCKS_API_KEY, so it stays out of the shell history;
-# without it, luarocks uses the key it stored from an earlier --api-key.
-# https://luarocks.org/settings/api-keys issues one, for the account that owns the
-# rocks. Run this after pushing the tag, as the .src.rock holds what the tag points at.
+# The API key comes from LUAROCKS_API_KEY, so it stays out of the shell history.
+# Without it, luarocks reads it from ~/.luarocks/upload_config.lua, a file holding one
+# assignment, key = '<the key>', readable only by its owner, where an --api-key upload
+# leaves it too. https://luarocks.org/settings/api-keys issues a key, for the account
+# that owns the rocks. Run this after pushing the tag, as the .src.rock holds what the
+# tag points at.
 
 set -eu
 
@@ -76,6 +78,14 @@ for rock in $ROCKS; do
   grep -q "^version = '$VERSION-1'$" "$spec" || fail "$spec isn't version $VERSION-1"
   grep -q "^  tag = '$TAG',$" "$spec" || fail "$spec isn't for the tag $TAG"
 done
+
+# Rather than let luarocks fail after the packing: an upload needs a key, from
+# LUAROCKS_API_KEY here or from the one luarocks stores itself. The file is only
+# checked where luarocks puts it, so an XDG config elsewhere means passing the key.
+if [ "$DRY_RUN" = no ] && [ -z "${LUAROCKS_API_KEY:-}" ] &&
+   ! grep -qi key "$HOME/.luarocks/upload_config.lua" 2> /dev/null; then
+  fail "no API key: set LUAROCKS_API_KEY, or store one in ~/.luarocks/upload_config.lua"
+fi
 
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT

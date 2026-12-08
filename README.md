@@ -161,12 +161,13 @@ archives go on the GitHub release for the tag.
 `howlscript-moon-convert`, which depends on it. It checks that the tag is on origin
 and holds both rockspecs unchanged, lints them and packs their `.src.rock`s, which is
 what makes the tag have to be pushed first: a `.src.rock` holds what the tag points
-at. The API key comes from `LUAROCKS_API_KEY`, where
-[luarocks.org's account settings](https://luarocks.org/settings/api-keys) issue one;
-`--dry-run` does everything but upload, and `--force` replaces a revision an earlier
-upload got wrong. With the rocks published, `luarocks install howlscript` finds them
-in luarocks.org's root manifest, which is what the install pages above tell people to
-run.
+at. [luarocks.org's account settings](https://luarocks.org/settings/api-keys) issue the
+API key, for the account that owns the rocks: give it in `LUAROCKS_API_KEY` for one
+run, or once and for all in `~/.luarocks/upload_config.lua`, the file luarocks keeps it
+in, holding `key = '<the key>'` and readable by nobody else. `--dry-run` does
+everything but upload, and `--force` replaces a revision an earlier upload got wrong.
+With the rocks published, `luarocks install howlscript` finds them in luarocks.org's
+root manifest, which is what the install pages above tell people to run.
 
 The VS Code extension, in `editors/vscode`, shares the version and uses the site's
 grammar, `site/grammars/howl.tmLanguage.json`. `make-vscode` copies the grammar and
