@@ -48,6 +48,7 @@ build = {
     ['howlscript.emitter'] = 'src/howlscript/emitter.lua',
     ['howlscript.errors'] = 'src/howlscript/errors.lua',
     ['howlscript.lexer'] = 'src/howlscript/lexer.lua',
+    ['howlscript.linter'] = 'src/howlscript/linter.lua',
     ['howlscript.parser'] = 'src/howlscript/parser.lua',
     ['howlscript.runtime'] = 'src/howlscript/runtime.lua',
     ['howlscript.scope'] = 'src/howlscript/scope.lua',
