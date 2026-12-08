@@ -88,7 +88,13 @@ if [ "$DRY_RUN" = no ] && [ -z "${LUAROCKS_API_KEY:-}" ] &&
 fi
 
 WORK=$(mktemp -d)
-trap 'rm -rf "$WORK"' EXIT
+# luarocks packs the .src.rock it uploads into the working directory, so those go with
+# the temp dir, to leave the tree as publishing found it
+clean() {
+  rm -rf "$WORK"
+  rm -f "$ROOT"/*-"$VERSION"-1.src.rock
+}
+trap clean EXIT
 
 for rock in $ROCKS; do
   spec=$rock-$VERSION-1.rockspec
