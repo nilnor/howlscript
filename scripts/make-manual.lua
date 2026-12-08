@@ -8,18 +8,28 @@
 -- Each chapter is copied to the output directory, with its Howlscript examples
 -- given a Lua tab: each ```howl block at the start of a line becomes a pair of
 -- tabs, Howlscript and the Lua it compiles to for Lua 5.4, laid out by StyLua,
--- without the body of the class support classes bring along. Blocks showing
--- compile errors (`-- error:`) and blocks fenced as ```howl,no-lua
--- are left alone. Any other block that doesn't compile is an error, naming the
--- chapter and line.
+-- without the body of the class support classes bring along. A block fenced as
+-- ```howl,every-lua gets a tab for each Lua instead, Luas whose Lua is the same as
+-- the one before sharing a tab. Blocks showing compile errors (`-- error:`) and
+-- blocks fenced as ```howl,no-lua are left alone. Any other block that doesn't
+-- compile is an error, naming the chapter and line.
 
 local dir = arg[0]:match('^(.*)/[^/]*$') or '.'
 package.path = dir .. '/../src/?.lua;' .. dir .. '/../src/?/init.lua;' .. package.path
 
 local howlscript = require('howlscript')
 
-local TARGET = '5.4'
-local LABEL = 'Lua 5.4'
+local DEFAULT_TARGETS = {{name = '5.4', label = 'Lua 5.4'}}
+
+-- For ```howl,every-lua blocks, in the order of their tabs
+local EVERY_TARGET = {
+  {name = 'luajit', label = 'LuaJIT'},
+  {name = 'luajit-2026', label = 'LuaJIT 2026'},
+  {name = '5.2', label = 'Lua 5.2'},
+  {name = '5.3', label = 'Lua 5.3'},
+  {name = '5.4', label = 'Lua 5.4'},
+  {name = '5.5', label = 'Lua 5.5'},
+}
 
 local stylua, config, out_dir = arg[1], arg[2], arg[3]
 
@@ -85,14 +95,18 @@ local function parse(path)
       local source = table.concat(body, '\n') .. '\n'
       if info == ',no-lua' then
         text[#text + 1] = '```howl\n' .. source .. '```'
-      elseif info ~= '' then
+      elseif info ~= '' and info ~= ',every-lua' then
         fail(path .. ':' .. first .. ": unknown fence '```howl" .. info .. "'")
       elseif source:find('%-%- error:') then
         text[#text + 1] = line .. '\n' .. source .. '```'
       else
         parts[#parts + 1] = table.concat(text, '\n')
         text = {}
-        parts[#parts + 1] = {source = source, line = first + 1}
+        parts[#parts + 1] = {
+          source = source,
+          line = first + 1,
+          targets = info == ',every-lua' and EVERY_TARGET or DEFAULT_TARGETS,
+        }
       end
     else
       text[#text + 1] = line
@@ -119,7 +133,20 @@ local function shell_quote(s)
   return "'" .. s:gsub("'", "'\\''") .. "'"
 end
 
-local chapters, blocks = {}, {}
+-- The label of a tab shared by several Luas: "Lua 5.3 to 5.5" for a run of Lua 5s,
+-- or else the labels listed
+local function group_label(group)
+  local first, last = group[1].label, group[#group].label
+  if #group == 1 then return first end
+  if first:find('^Lua 5%.') and last:find('^Lua 5%.') then
+    return first .. ' to ' .. last:sub(5)
+  end
+  local labels = {}
+  for i, target in ipairs(group) do labels[i] = target.label end
+  return table.concat(labels, ', ')
+end
+
+local chapters, files = {}, {}
 local tmp = os.tmpname()
 
 for n = 4, #arg do
@@ -127,25 +154,38 @@ for n = 4, #arg do
   local parts = parse(path)
   for _, part in ipairs(parts) do
     if type(part) == 'table' then
-      local lua, err = howlscript.to_lua(part.source, {target = TARGET})
-      if not lua then
-        -- the message starts with the block's line, which becomes the chapter's
-        local line, rest = err:match('^[^:]*:(%d+):(.*)$')
-        fail(path .. ':' .. (line and part.line + line - 1 or part.line) .. ':' .. (rest or err))
+      -- Each tab has its Lua and the targets giving it, adjacent ones sharing a tab
+      part.tabs = {}
+      local previous
+      for _, target in ipairs(part.targets) do
+        local lua, err = howlscript.to_lua(part.source, {target = target.name})
+        if not lua then
+          -- the message starts with the block's line, which becomes the chapter's
+          local line, rest = err:match('^[^:]*:(%d+):(.*)$')
+          fail(path .. ':' .. (line and part.line + line - 1 or part.line) .. ':' ..
+            (#part.targets > 1 and ' (target ' .. target.name .. ')' or '') .. (rest or err))
+        end
+        lua = drop_padding(lua, part.source)
+        if lua == previous then
+          table.insert(part.tabs[#part.tabs].targets, target)
+        else
+          local file = tmp .. '-' .. (#files + 1) .. '.lua'
+          write(file, lua)
+          files[#files + 1] = file
+          part.tabs[#part.tabs + 1] = {file = file, targets = {target}}
+          previous = lua
+        end
       end
-      part.file = tmp .. '-' .. (#blocks + 1) .. '.lua'
-      write(part.file, drop_padding(lua, part.source))
-      blocks[#blocks + 1] = part
     end
   end
   chapters[#chapters + 1] = {path = path, parts = parts}
 end
 
-if #blocks > 0 then
-  local files = {}
-  for i, block in ipairs(blocks) do files[i] = shell_quote(block.file) end
+if #files > 0 then
+  local quoted = {}
+  for i, file in ipairs(files) do quoted[i] = shell_quote(file) end
   local cmd = shell_quote(stylua) .. ' --config-path ' .. shell_quote(config) .. ' ' ..
-    table.concat(files, ' ')
+    table.concat(quoted, ' ')
   local ok = os.execute(cmd)
   if ok ~= true and ok ~= 0 then fail('StyLua failed on the compiled examples') end
 end
@@ -158,26 +198,25 @@ for _, chapter in ipairs(chapters) do
     else
       tabs = tabs + 1
       local id = 'code-' .. tabs
-      local lua = elide_class_support(read(part.file))
-      os.remove(part.file)
-      -- Tabs without JavaScript: radio buttons and labels before the two blocks, so
-      -- the CSS can show the block of the checked one
-      out[#out + 1] = table.concat({
+      -- Tabs without JavaScript: radio buttons and labels before the blocks, so the
+      -- CSS can show the block of the checked one
+      local html = {
         '<div class="code-tabs">',
         '<input type="radio" name="' .. id .. '" id="' .. id .. '-howl" checked>' ..
           '<label for="' .. id .. '-howl">Howlscript</label>',
-        '<input type="radio" name="' .. id .. '" id="' .. id .. '-lua">' ..
-          '<label for="' .. id .. '-lua">' .. LABEL .. '</label>',
-        '',
-        '```howl',
-        part.source .. '```',
-        '',
-        '```lua',
-        lua .. '```',
-        '',
-        '</div>',
-        '', -- or a line right after it would belong to the HTML
-      }, '\n')
+      }
+      local blocks = {'```howl\n' .. part.source .. '```'}
+      for i, tab in ipairs(part.tabs) do
+        -- `-lua` for a single Lua tab, numbered for several
+        local tab_id = id .. '-lua' .. (#part.tabs > 1 and '-' .. i or '')
+        html[#html + 1] = '<input type="radio" name="' .. id .. '" id="' .. tab_id .. '">' ..
+          '<label for="' .. tab_id .. '">' .. group_label(tab.targets) .. '</label>'
+        blocks[#blocks + 1] = '```lua\n' .. elide_class_support(read(tab.file)) .. '```'
+        os.remove(tab.file)
+      end
+      out[#out + 1] = table.concat(html, '\n') .. '\n\n' ..
+        table.concat(blocks, '\n\n') .. '\n\n' ..
+        '</div>\n' -- and an empty line, or a line right after it would belong to the HTML
     end
   end
   local name = chapter.path:match('[^/]*$')

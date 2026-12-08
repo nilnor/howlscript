@@ -64,27 +64,18 @@ Howlscript has Lua 5.3's bitwise operators, `&`, `|`, `~` (exclusive or, and
 bitwise not as a unary), `<<` and `>>`, with their update forms `&=`, `|=`, `<<=`
 and `>>=`, and floor division, `//` and `//=`:
 
-```howl
+```howl,every-lua
 READ, WRITE, EXEC = 1, 2, 4
 mode = READ | WRITE
 can_run = mode & EXEC != 0
 middle = #lines // 2
 ```
 
-Where a Lua has the operators, they stay as they are, as in the Lua tab above. Where
-it doesn't, they become calls to its bit library, which LuaJIT's JIT compiles to the
-same machine code as an operator. The functions are made locals on the first line,
-only those used:
-
-```lua
--- LuaJIT built before July 2026 (target luajit); Lua 5.2 has require('bit32')
-local __hs_floor = math.floor
-local __hs_band, __hs_bor = require('bit').band, require('bit').bor
-local READ, WRITE, EXEC = 1, 2, 4
-local mode = __hs_bor(READ, WRITE)
-local can_run = __hs_band(mode, EXEC) ~= 0
-local middle = __hs_floor(#lines / 2)
-```
+Each Lua gets its own form, as the tabs above show. Where a Lua has the operators,
+they stay as they are. Where it doesn't, they become calls to its bit library, `bit`
+on LuaJIT built before July 2026 and `bit32` on Lua 5.2, which LuaJIT's JIT compiles
+to the same machine code as an operator. The functions are made locals on the first
+line, only those used.
 
 `//` is `math.floor(a / b)` on LuaJIT, which hasn't got it even when built since July
 2026, and on Lua 5.2. Portable Lua takes that form of `//`, but has no form of the

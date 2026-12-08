@@ -786,12 +786,13 @@ pre {
 }
 
 /* A manual example and its Lua, in tabs without JavaScript: each tab's radio button
-   and label, then the two blocks, the first or last shown as the first or last
-   button is checked (scripts/make-manual.lua writes them) */
+   and label, then the blocks, the nth shown when the nth button is checked
+   (scripts/make-manual.lua writes them). The labels wrap onto further rows when
+   they don't fit, and each block takes a row of its own below them */
 .code-tabs {
   position: relative;
-  display: grid;
-  grid-template-columns: auto auto 1fr;
+  display: flex;
+  flex-wrap: wrap;
   margin: 1rem 0;
   overflow: hidden;
   border: 1px solid var(--border);
@@ -807,11 +808,11 @@ pre {
 }
 
 .code-tabs label {
-  grid-row: 1;
   padding: 0.35rem 0.8rem calc(0.35rem - 2px);
   border-bottom: 2px solid transparent;
   color: var(--muted);
   font: 600 0.8rem var(--sans);
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -835,16 +836,22 @@ pre {
 
 .prose .code-tabs pre {
   display: none;
-  grid-row: 2;
-  grid-column: 1 / -1;
+  flex: 0 0 100%;
+  min-width: 0;
   margin: 0;
   border: 0;
   border-top: 1px solid var(--border);
   border-radius: 0;
 }
 
-.code-tabs input:first-of-type:checked ~ pre:first-of-type,
-.code-tabs input:last-of-type:checked ~ pre:last-of-type {
+/* The nth button shows the nth block: Howlscript and up to six Luas */
+.code-tabs input:nth-of-type(1):checked ~ pre:nth-of-type(1),
+.code-tabs input:nth-of-type(2):checked ~ pre:nth-of-type(2),
+.code-tabs input:nth-of-type(3):checked ~ pre:nth-of-type(3),
+.code-tabs input:nth-of-type(4):checked ~ pre:nth-of-type(4),
+.code-tabs input:nth-of-type(5):checked ~ pre:nth-of-type(5),
+.code-tabs input:nth-of-type(6):checked ~ pre:nth-of-type(6),
+.code-tabs input:nth-of-type(7):checked ~ pre:nth-of-type(7) {
   display: block;
 }
 
