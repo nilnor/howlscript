@@ -110,6 +110,23 @@ local function ended_local(usage, read, name)
   return line
 end
 
+-- The line a local of `name` is declared on after `read`, in its scope or one
+-- around it: a function reading a name before its assignment declares it, where the
+-- read is of a global.
+local function later_local(usage, read, name)
+  local around = {}
+  local scope = read.scope
+  while scope do
+    around[scope] = true
+    scope = scope.parent
+  end
+  for _, decl in ipairs(usage.decls) do
+    if decl.name == name and around[decl.scope] and decl.line > read.node.line then
+      return decl.line
+    end
+  end
+end
+
 -- The warnings for what `usage` recorded, in the order they come in the source.
 -- `known` holds the names that are globals rather than mistakes, and `source` gives
 -- the columns in characters rather than the bytes the compiler counts in.
@@ -140,8 +157,12 @@ local function warn(usage, known, source)
     if not known[name] then
       local message = format("unknown global '%s'", name)
       local decl_line = ended_local(usage, read, name)
+      local later_line = not decl_line and later_local(usage, read, name)
       if decl_line then
         message = format("%s; a local of that name was declared on line %d", message, decl_line)
+      elseif later_line then
+        message = format("%s; a local of that name is declared later, on line %d",
+          message, later_line)
       end
       add('global', name, read.node.line, read.node.col, #name, message)
     end

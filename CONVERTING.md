@@ -684,6 +684,24 @@ show: (widget, show_options = {position: 'center'}) =>
   running its body, so a member reading a local the body assigns saw nil, where
   Howlscript, running the body top to bottom, sees the value assigned above it. The
   converter warns about such members.
+- **Class-body locals read above their assignment,** as by a method defined before
+  the helper it calls, were declared up front in MoonScript. In Howlscript a local is
+  declared at its assignment, so the converter declares those with `local` at the
+  top of the body:
+
+  ```moonscript
+  class Parser
+    parse: (text) => tokenize text
+    tokenize = (text) -> [c for c in text\gmatch '.']
+  ```
+
+  ```howl
+  class Parser
+    local tokenize
+    parse: (text) => tokenize(text)
+    tokenize = (text) -> [c for c in text:gmatch('.')]
+  ```
+
 - **A module ending in a class** stays as it is, as Howlscript returns a class ending
   a file, like MoonScript.
 - **Members added to `__base` after the class** stay as they are, as instances find
@@ -781,8 +799,6 @@ Howlscript also reports mistakes that MoonScript 0.5.0 compiles without complain
   targets, as in `a, b = -> f(), -> g()`, where `b` gets nothing.
 - **An `and` or `or` after a literal in a `when`,** as in `when 'a' or 'b'`, which
   is always `'a'`.
-- **A class body's local read before its assignment,** outside a function, as in
-  `width: defaults.width` above `defaults = {width: 80}`, where it's still `nil`.
 - **A key given twice** in a table, a call's named arguments or a class, as in
   `{a: 1, a: 2}` or a method defined twice, where the later one silently replaces
   the earlier one.

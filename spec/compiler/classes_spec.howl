@@ -89,14 +89,28 @@ describe 'classes', ->
       Things.n, Things.registered
     ]])}
 
-  it 'keep locals in the class body, visible to all methods', ->
+  it 'keep locals in the class body, visible to the methods after them', ->
     assert.equals 'LOG: 123', run([[
       class MoreThings
         log = (msg) -> 'LOG: ' .. msg
-        some_method: => log(secret)
         secret = 123
+        some_method: => log(secret)
       MoreThings():some_method()
     ]])
+
+  it 'declare a body local at its assignment, as in a file', ->
+    env = {secret: 'global', defaults: {width: 1}, tostring: -> 'mine'}
+    assert.same {'global', 1, 'mine', 2}, {run([[
+      class Config
+        reveal: => secret
+        secret = 'local'
+        width: defaults.width
+        defaults = {width: 2}
+        tostring = tostring
+        show: => tostring(1)
+        @default_width = defaults.width
+      Config():reveal(), Config().width, Config():show(), Config.default_width
+    ]], env)}
 
   it 'update a local visible from outside the class, unless declared with local', ->
     assert.same {'inner', 'outer', 'replaced'}, {run([[
@@ -109,23 +123,11 @@ describe 'classes', ->
       Things().a, helper(), other()
     ]])}
 
-  it 'reject reading a body local before it is assigned, outside functions', ->
-    err = compile_error([[
-      class Config
-        s = 'é'
-        width: defaults.width
-        defaults = {width: 80}
-    ]])
-    assert.match err, "^spec:3:10: 'defaults' is read before line 4 assigns it, so it's still nil here; assign it first, as the class body runs in order"
-    assert.match compile_error('class C\n  print(x) if true\n  x = 1'), "'x' is read before line 3"
-    assert.match compile_error('class C\n  n = n + 1'), "'n' is read before line 2"
-    assert.match compile_error('class C\n  items: [y for y in *x]\n  x = {}'), "'x' is read before line 3"
-
-  it 'allow reading a body local in functions, and after it is assigned', ->
+  it 'allow reading a body local after it is assigned', ->
     assert.same {80, 3}, {run([[
       class Config
-        get_width: => defaults.width
         defaults = {width: 80}
+        get_width: => defaults.width
         {:a, :b} = {a: 1, b: 2}
         sum: a + b
       Config():get_width(), Config().sum

@@ -1242,11 +1242,11 @@ print(BackPack.count)        -- 1
   It works in the methods of a class that extends another, including functions
   inside them. A member keyed by an expression evaluates the key again for `super()`.
 - **Class body:** the body can also hold statements, which run with `self` being the
-  class. Names assigned in it are locals of the body that every method can see,
-  unless a local of that name is visible from outside the class: as anywhere,
-  assigning it then updates that local, so use `local` for one of the body's own.
-  Each of the body's locals is `nil` until its assignment runs, so reading it in the
-  body before then, outside a function, is an error. `self` can't be assigned or
+  class. A name assigned in it is a local of the body, declared at its assignment as
+  anywhere, so the members and methods after it see it, while those before it read
+  the global of that name. Declare it first with `local` for a method above to see
+  it. As anywhere, a local of that name visible from outside the class is updated
+  instead, so use `local` for one of the body's own. `self` can't be assigned or
   declared with `local` there, nor in the functions in the body that see it, as the
   body adds the members through it.
 
@@ -1271,11 +1271,13 @@ added with `rawset`, since the parent's base may already have a `__newindex`.
 
 ```howl
 class Config
+  local sizes                -- declared first, for get_height
   defaults = {width: 80}
   width: defaults.width      -- 80, as defaults is already assigned
-  height: sizes.height       -- error: 'sizes' is read before line 6 assigns it, so it's still nil here; ...
-  get_height: => sizes.height  -- fine: the method runs later
+  get_height: => sizes.height  -- the local above, assigned by the time it runs
+  get_depth: => depths.deep  -- the global depths, as the local comes after
   sizes = {height: 24}
+  depths = {deep: 3}
   @default = Config()        -- Config is the class already
   self = nil                 -- error: 'self' is the class in a class body, and can't be assigned
 ```

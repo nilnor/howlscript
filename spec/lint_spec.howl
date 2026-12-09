@@ -146,6 +146,35 @@ describe 'the linter', ->
         g()
       ]])
 
+    it 'reports a name read before an assignment after it declares it', ->
+      assert.same {
+        "1:8: unknown global 'helper'; a local of that name is declared later, on line 2",
+        "2:1: unused local 'helper'",
+      }, lint([[
+        f = -> helper()
+        helper = -> 1
+        f()
+      ]])
+      assert.same {
+        "2:9: unknown global 'helper'; a local of that name is declared later, on line 3",
+        "3:3: unused local 'helper'",
+      }, lint([[
+        class C
+          m: => helper()
+          helper = -> 1
+      ]])
+
+    it 'says nothing of a later local in a scope that does not hold the read', ->
+      assert.same {
+        "1:8: unknown global 'tmp'",
+        "3:3: unused local 'tmp'",
+      }, lint([[
+        f = -> tmp
+        do
+          tmp = 1
+        f()
+      ]])
+
     it 'gives the column in characters, as the compile errors do', ->
       assert.same {"1:16: unknown global 'nope'"}, lint("print('héllo', nope)")
 

@@ -1769,6 +1769,39 @@ function Conv:check_member_order(lines)
   end
 end
 
+-- MoonScript declares a class body's locals up front, so its methods see them all,
+-- where Howlscript declares each at its assignment, as anywhere. Returns the body's
+-- locals read above the line assigning them, which then need declaring first.
+function Conv:early_class_locals(lines)
+  local locals, assigned, early, seen = {}, {}, {}, {}
+  for _, line in ipairs(lines) do
+    if line[1] == 'stm' then
+      for name in pairs(self.new_names[line[2]] or {}) do locals[name] = true end
+    end
+  end
+  local function reads(node)
+    if type(node) ~= 'table' then return end
+    if not self.lists[node] and node[1] == 'ref' then
+      local name = node[2]
+      if locals[name] and not assigned[name] and not seen[name] then
+        seen[name] = true
+        early[#early + 1] = name
+      end
+    end
+    for k, v in pairs(node) do
+      if type(k) == 'number' and k > 0 and type(v) == 'table' then reads(v) end
+    end
+  end
+  for _, line in ipairs(lines) do
+    if line[1] == 'stm' then
+      for name in pairs(self.new_names[line[2]] or {}) do assigned[name] = true end
+    end
+    for i = 2, #line do reads(line[i]) end
+  end
+  sort(early)
+  return early
+end
+
 handlers.class = function(self, node)
   local span = self.spans[node]
   local parent, body = node[3], node[4]
@@ -1784,6 +1817,7 @@ handlers.class = function(self, node)
   local out, pos = { header }, header_end + 1
 
   self:check_member_order(lines)
+  local early = self:early_class_locals(lines)
 
   -- metamethod members go in a meta table, where the first stood
   local meta_entries = {}
@@ -1849,6 +1883,11 @@ handlers.class = function(self, node)
       end
     else
       text = self:splice(line, { ctx = function() return STMT end })
+    end
+    if #early > 0 then
+      out[#out + 1] = gap
+      gap = 'local ' .. concat(early, ', ') .. '\n' .. indent
+      early = {}
     end
     if text == DROP then
       out[#out + 1] = gsub(gap, '\n[ \t]*$', '')

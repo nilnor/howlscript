@@ -85,9 +85,10 @@ statements as well as members:
   helpers and constants. As anywhere, assigning a name that's already a local
   outside the class updates that local instead, so a helper sharing its name takes
   `local`.
-- **Order:** a member can use the locals assigned above it. Methods can use those
-  assigned anywhere in the body, as they run later, but reading a local in the body
-  before it's assigned is an error, as it's still `nil` there.
+- **Order:** as anywhere, a local is declared at its assignment, so the members and
+  methods below it can use it, while those above it read the global of that name.
+  Helpers and constants go first, or a `local name` at the top declares one for the
+  methods above its assignment.
 - **`:name`** is short for `name: name`, a member taking the value of the local of
   that name.
 - **`self`:** statements in the body run with `self` being the class, which they
