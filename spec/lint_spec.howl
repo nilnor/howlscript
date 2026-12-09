@@ -44,6 +44,29 @@ describe 'the linter', ->
           m: => 42
       ]])
 
+    it 'leaves a first self parameter alone when other parameters follow it', ->
+      assert.same {}, lint([[
+        class C
+          foo: (self, x) -> x
+          bar: (self, ...) -> ...
+      ]])
+      assert.same {"2:19: unused parameter 'x'"}, lint([[
+        handler = {
+          on_line: (self, x) -> 1
+        }
+        print(handler)
+      ]])
+
+    it 'reports a self parameter that is the only one, or not the first', ->
+      assert.same {
+        "2:9: unused parameter 'self'",
+        "3:12: unused parameter 'self'",
+      }, lint([[
+        class C
+          foo: (self) -> 1
+          bar: (x, self) -> x
+      ]])
+
     describe 'classes', ->
       it 'says nothing about the self of a class body', ->
         assert.same {}, lint([[

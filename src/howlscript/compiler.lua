@@ -349,7 +349,7 @@ function Compiler:bind(name, n, what)
         what, name, decl.line), n, #name)
     end
   end
-  self.scope:declare(name, n.line, n.col, what)
+  return self.scope:declare(name, n.line, n.col, what)
 end
 
 function Compiler:need_self(n)
@@ -2406,8 +2406,13 @@ function Compiler:func(e, no_return)
   -- '@x' reads the self a method takes implicitly, which nothing can name to mark
   -- it used, so the linter leaves it (see linter.lua's implicit check)
   if e.fat then self.scope:declare('self', e.line, e.col, 'parameter').implicit = true end
-  for _, p in ipairs(e.params) do
-    if p.name then self:bind(p.name, p.tok, 'parameter') end
+  for i, p in ipairs(e.params) do
+    if p.name then
+      local decl = self:bind(p.name, p.tok, 'parameter')
+      -- a method written with '->' names its self to take the parameters after it,
+      -- so the linter leaves that self alone when it isn't the only parameter
+      if i == 1 and p.name == 'self' and #e.params > 1 then decl.leading_self = true end
+    end
   end
 
   for _, p in ipairs(e.params) do

@@ -60,7 +60,9 @@ It reports two things, one line per warning as `file:line:col: message`:
 
 - **a local nothing reads**, as `unused local 'x'`, `unused parameter 'x'` or
   `unused loop variable 'x'`. A local assigned but never read is one too, and `_` is
-  left alone, as it stands for a value nothing uses.
+  left alone, as it stands for a value nothing uses. So is a `self` written as the
+  first of several parameters, as in `on_line: (self, line) -> print(line)`, since it
+  is only there to take the arguments after it; a lone `self` is reported.
 - **a name that is neither a local nor a known global**, as `unknown global 'x'`.
   Since assigning a name that isn't a visible local declares a local, a global is
   only ever read here, so this is how a name assigned in a block and read after it
