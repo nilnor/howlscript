@@ -613,7 +613,15 @@ log = (fmt, ...) -> print(fmt:format(...))
 noop = ->
 ```
 
-- **Arrows:** `->` makes a function. `=>` makes a method, which takes `self` first.
+- **Arrows:** `->` makes a function. `=>` makes a method, which takes `self` first,
+  so a `self` among its parameters is an error. A `->` function can take `self` as an
+  ordinary parameter:
+
+  ```howl
+  obj = {n: 1, add: (self, x) -> self.n + x}
+  obj:add(2)                                  -- 3
+  f = (self, x) => x                          -- error: '=>' already takes self; drop the self parameter, or use '->'
+  ```
 - **Body:** a statement on the same line, or an indented block. A function without
   either is empty.
 - **Parameters:** names, optionally followed by `...`, which must be last.

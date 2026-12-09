@@ -703,6 +703,7 @@ reports both:
   values inside expressions;
 - expressions kept for their effect;
 - parameters and loop variables shadowing a local;
+- a `self` parameter of a `=>` method;
 - assignments in `if` and `with` headers;
 - `__inherited` hooks, warned about, as nothing calls them.
 
@@ -785,6 +786,8 @@ Howlscript also reports mistakes that MoonScript 0.5.0 compiles without complain
 - **A key given twice** in a table, a call's named arguments or a class, as in
   `{a: 1, a: 2}` or a method defined twice, where the later one silently replaces
   the earlier one.
+- **A `self` parameter of a `=>` method,** as in `(self, x) =>`, which MoonScript
+  compiles to `function(self, self, x)`, so `x` gets the first argument.
 
 ### Left out
 

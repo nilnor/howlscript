@@ -134,6 +134,17 @@ describe 'functions', ->
         obj:add(5)
       ]])
 
+    it 'reject a self parameter, which would come after their own', ->
+      for src in *{'f = (self, x) => x', 'f = (x, self) => x', 'f = (self) => 1'}
+        assert.match compile_error(src), "'=>' already takes self; drop the self parameter, or use '%->'"
+      assert.match compile_error("f = (a = 'ä', self) => a"), '^spec:1:15:'
+
+    it 'leave a self parameter to thin arrows', ->
+      assert.equals 15, run([[
+        obj = {value: 10, add: (self, n) -> self.value + n}
+        obj:add(5)
+      ]])
+
   describe '@ parameters', ->
     it 'are errors, with a hint to assign the field in the body', ->
       for src in *{'f = (@x) => 1', 'f = (a, @x = 1) => 1', 'f = (@@x) => 1', 'f = (@x) -> 1'}

@@ -243,6 +243,9 @@ counter.show = =>
 counter:show()          -- count: 11
 ```
 
+As `=>` takes `self` already, naming it among a method's parameters, as in
+`(self, x) =>`, is an error. Write `(x) =>`, or `(self, x) ->` to name it yourself.
+
 A function defined inside a method sees its `self`, as a closure sees any local, so
 `@` works there too. Outside a method, `@` is an error, as there's no `self`.
 

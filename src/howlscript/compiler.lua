@@ -2391,6 +2391,9 @@ function Compiler:func(e, no_return)
   local vararg = false
   if e.fat then names[1] = 'self' end
   for _, p in ipairs(e.params) do
+    if e.fat and p.name == 'self' then
+      self:error("'=>' already takes self; drop the self parameter, or use '->'", p.tok, 4)
+    end
     if p.vararg then
       vararg = true
       names[#names + 1] = '...'
