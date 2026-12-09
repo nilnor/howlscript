@@ -138,6 +138,33 @@ describe 'assignment', ->
         a(), b, c()
       ]])}
 
+  describe 'with a name given twice', ->
+    it 'is an error, as Lua does not say which value it keeps', ->
+      err = compile_error("s = 'é'\nx, y, x = 1, 2, 3")
+      assert.match err, "^spec:2:7: 'x' is assigned twice in this statement, and Lua doesn't say which value it keeps; use another name, or '_' for a value to drop"
+      assert.match compile_error('a = 0\na, a = 1, 2'), "'a' is assigned twice"
+      assert.match compile_error('a, t.x, a = f()'), "'a' is assigned twice"
+      assert.match compile_error('a, b <const> = 1, 2\nc, c <const> = 1, 2'), "2:4: 'c' is assigned twice"
+
+    it 'is an error across patterns and other targets', ->
+      assert.match compile_error('{:a, x: a} = t'), "1:9: 'a' is assigned twice"
+      assert.match compile_error('a, {b: {a}} = f()'), "1:9: 'a' is assigned twice"
+      assert.match compile_error('{:a, {:a}} = t'), "'a' is assigned twice"
+
+    it 'is an error in local', ->
+      err = compile_error("s = 'é'\nlocal a, b, a")
+      assert.match err, "^spec:2:13: 'a' is declared twice in this statement; use another name"
+      assert.match compile_error('local a, a = 1, 2'), "'a' is declared twice"
+
+    it 'leaves _ free to repeat', ->
+      assert.same {3}, {run([[
+        f = -> 1, 2, 3
+        _, _, c = f()
+        {_, _, d} = {1, 2, 3}
+        local _, _ = 1, 2
+        c
+      ]])}
+
   describe 'with fewer values than targets', ->
     it 'leaves fewer values than targets to Lua, which sets the rest to nil', ->
       assert.same {1, 2, nil}, {run([[

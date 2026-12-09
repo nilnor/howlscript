@@ -399,7 +399,11 @@ total += x           -- error: 'total' isn't a local, so this would make one fro
 ```
 
 - **Targets:** names, fields, indexes, `@x`, `@@x`, `.x` in a `with` block, and
-  destructuring patterns. The result of a call can't be assigned to.
+  destructuring patterns. The result of a call can't be assigned to. A name can be
+  a target only once per statement, patterns included, as Lua doesn't say which of
+  its values it keeps, except `_`, which takes values to drop:
+  `a, a = 1, 2` and `{:x, y: x} = t` are errors, while `_, _, c = f()` takes the
+  third value.
 - **Values:** with fewer values than targets, the rest get `nil`, or a call's extra
   results, as in Lua. More values than targets is an error, as Lua would drop the
   extra ones: `x = 1, 2`, and `local x = 1, 2` too.
@@ -480,7 +484,8 @@ print(status)           -- 'go'
 ### Declarations
 
 `local a, b` declares names up front, for example for functions that call each other.
-`local a, b = 1, 2` also assigns. It can shadow a visible local on purpose.
+`local a, b = 1, 2` also assigns. It can shadow a visible local on purpose, but not
+declare a name twice, except `_`.
 
 ```howl
 local is_even, is_odd           -- declared up front, so each can call the other

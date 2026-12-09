@@ -791,6 +791,8 @@ Howlscript also reports mistakes that MoonScript 0.5.0 compiles without complain
 - **`self`:** using `@` or `@@` with no `self` around.
 - **`super`:** using `super` outside a class method, or in a class without a parent.
 - **More values than targets,** as in `x = 1, 2`, where the extra values are dropped.
+- **A name assigned twice in one statement,** as in `a, a = 1, 2` or
+  `{:b, x: b} = t`, where Lua doesn't say which value it keeps.
 - **A `not` on the left of a comparison,** as in `not a == b`, which is `(not a) == b`,
   and **chained comparisons,** as in `0 < x < 10`.
 - **A new name in a `for` modifier,** as in `last = x for x in *items`, which

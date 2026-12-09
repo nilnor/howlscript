@@ -1318,9 +1318,30 @@ function Compiler:assign_attributed(s)
   self:mark_consts(names, consts)
 end
 
+-- A name given twice among an assignment's targets, patterns included, is an error,
+-- as Lua doesn't say which of the values it keeps. `_` may repeat, as its values are
+-- thrown away.
+function Compiler:distinct_targets(targets, seen)
+  for _, t in ipairs(targets) do
+    if t.k == 'Name' and t.v ~= '_' then
+      if seen[t.v] then
+        self:error(format(
+          "'%s' is assigned twice in this statement, and Lua doesn't say which value it keeps; use another name, or '_' for a value to drop",
+          t.v), t, #t.v)
+      end
+      seen[t.v] = true
+    elseif t.k == 'Pattern' then
+      local nested = {}
+      for i, entry in ipairs(t.entries) do nested[i] = entry.target end
+      self:distinct_targets(nested, seen)
+    end
+  end
+end
+
 -- `consts`, for an assignment declaring constants, has their attributes by name.
 function Compiler:stmt_Assign(s, consts)
   local E = self.E
+  if not consts then self:distinct_targets(s.targets, {}) end
   if s.attribs and not consts then return self:assign_attributed(s) end
   consts = consts or {}
   for _, t in ipairs(s.targets) do
@@ -1658,9 +1679,13 @@ end
 
 function Compiler:stmt_Local(s)
   local E = self.E
-  local names = {}
+  local names, seen = {}, {}
   for i, n in ipairs(s.names) do
     self:check_name(n.v, n)
+    if seen[n.v] and n.v ~= '_' then
+      self:error(format("'%s' is declared twice in this statement; use another name", n.v), n, #n.v)
+    end
+    seen[n.v] = true
     local decl = n.v == 'self' and self.scope:lookup('self')
     if decl and decl.class then
       self:error("'self' is the class in a class body, and can't be declared again", n, 4)
