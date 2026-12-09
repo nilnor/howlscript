@@ -1,7 +1,7 @@
 -- Copyright 2026 Nils Nordman
 -- License: MIT (see LICENSE.md at the top-level directory of the distribution)
 
--- The converter's rules, as CONVERTING.md describes them.
+-- The converter's rules, as its README (src/howlscript/moon_convert/README.md) describes them.
 
 {:dedent} = require('spec.support')
 howlscript = require('howlscript')

@@ -98,7 +98,7 @@ function checkCorpus(grammar) {
     const open = leavesOpen(grammar, fs.readFileSync(file, 'utf8').split('\n'));
     if (open) fail(`${path.relative(ROOT, file)} leaves open: ${open}`);
   }
-  const docs = ['REFERENCE.md', 'CONVERTING.md', 'README.md'].map((f) => path.join(ROOT, f));
+  const docs = ['REFERENCE.md', 'README.md', 'src/howlscript/moon_convert/README.md'].map((f) => path.join(ROOT, f));
   docs.push(...files(path.join(ROOT, 'site', 'manual'), '.md'));
   docs.push(...files(path.join(ROOT, 'site', 'content'), '.md'));
   for (const file of docs) {

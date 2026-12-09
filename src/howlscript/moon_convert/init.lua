@@ -1,7 +1,7 @@
 -- Copyright 2026 Nils Nordman
 -- License: MIT (see LICENSE.md at the top-level directory of the distribution)
 
--- Converts MoonScript to Howlscript, following the rules in CONVERTING.md.
+-- Converts MoonScript to Howlscript, following the rules in README.md beside this file.
 --
 -- The MoonScript is parsed with MoonScript's own grammar, instrumented to record
 -- the span of source each node covers. The Howlscript is then rendered from that

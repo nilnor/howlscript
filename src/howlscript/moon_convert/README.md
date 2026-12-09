@@ -50,7 +50,7 @@ as in `{ year = 2026, first_year = 2014 }`, does what `--copyright` does, with
   an `assert.is_nil, x` would be: a value list, not a call, so it asserts nothing.
 - **In place:** the `.howl` file replaces the `.moon` file of the same name, which
   `require` then finds instead, with Howlscript's loader in place (see
-  [README.md](README.md)).
+  [README.md](../../../README.md)).
 - **Copyright:** with `--copyright`, the years of Nils Nordman's copyright lines end
   with the year of the conversion, so `2012-2015` becomes `2012-2026`, and `2018`
   becomes `2018-2026`. A file without a copyright header gets the usual two-line
@@ -730,7 +730,7 @@ reports both:
 ## Compared with MoonScript
 
 This compares Howlscript with MoonScript 0.5.0, which the converter reads.
-[REFERENCE.md](REFERENCE.md) describes Howlscript itself.
+[REFERENCE.md](../../../REFERENCE.md) describes Howlscript itself.
 
 ### Changed
 
@@ -738,18 +738,18 @@ This compares Howlscript with MoonScript 0.5.0, which the converter reads.
 |---|---|
 | `obj\method args` | `obj:method(args)`. Using `\` is an error. |
 | `f!` | `f()`. `!` is an error; negate with `not`. |
-| `print sum 10, 20`, `x = f a` | `print sum(10, 20)`, `x = f(a)`. Only a call that is a statement of its own can leave out its parentheses, and only one per line (see [Calls without parentheses](REFERENCE.md#calls-without-parentheses)). A call whose only argument is a table needs none anywhere, as in Lua. |
+| `print sum 10, 20`, `x = f a` | `print sum(10, 20)`, `x = f(a)`. Only a call that is a statement of its own can leave out its parentheses, and only one per line (see [Calls without parentheses](../../../REFERENCE.md#calls-without-parentheses)). A call whose only argument is a table needs none anywhere, as in Lua. |
 | `f (a)` passes `(a)` | An error: the `(` must touch the function. `f (x) -> x` still passes a function. |
 | `x -1` calls `x(-1)` | A subtraction. |
 | `x ~ 1` calls `x(~1)`, spaced or not, as there's no binary `~`, and `1 ~ 2` doesn't parse | An exclusive or. The converter keeps MoonScript's call: `x(~ 1)`. |
-| `&`, `\|`, `<<`, `>>`, unary `~` and `//` compile to Lua 5.3's operators, which LuaJIT built before July 2026 and Lua 5.2 can't load | They compile for the target Lua: to its bit library and `math.floor(a / b)` where it lacks them, and the bitwise operators are an error in portable Lua (see [Bitwise operators and floor division](REFERENCE.md#bitwise-operators-and-floor-division)). |
+| `&`, `\|`, `<<`, `>>`, unary `~` and `//` compile to Lua 5.3's operators, which LuaJIT built before July 2026 and Lua 5.2 can't load | They compile for the target Lua: to its bit library and `math.floor(a / b)` where it lacks them, and the bitwise operators are an error in portable Lua (see [Bitwise operators and floor division](../../../REFERENCE.md#bitwise-operators-and-floor-division)). |
 | Arguments continued on indented lines, nested by indentation | Inside parentheses, where line breaks are free. Without parentheses, arguments only continue after a trailing `,` and can't nest. |
-| An inline body in arguments or a table takes the rest of the line: `f(-> a, b)` passes one function returning `a` and `b` | A `,` ends it there, so `f(-> a, b)` passes a function returning `a`, and `b`. `f((-> a, b))` passes one function returning both (see [Layout](REFERENCE.md#layout)). |
+| An inline body in arguments or a table takes the rest of the line: `f(-> a, b)` passes one function returning `a` and `b` | A `,` ends it there, so `f(-> a, b)` passes a function returning `a`, and `b`. `f((-> a, b))` passes one function returning both (see [Layout](../../../REFERENCE.md#layout)). |
 | `f a: 1, 2` | An error: positional arguments come first. |
 | `x = a: 1`, `return a: 1`, indented key blocks | `x = {a: 1}`. A table needs braces, except for the trailing named arguments of a call. |
 | A member named after a metamethod, as in `__tostring: => @x`, is one, since the base is the instances' metatable | An error: metamethods go in `meta {...}`. |
 | A subclass doesn't inherit its parent's metamethods | It does. |
-| An `__index` member is ignored, as the base's `__index` is set to the base afterwards | `__index` and `__newindex` in `meta` are fallbacks for keys the instance doesn't have (see [Metamethods](REFERENCE.md#metamethods)). |
+| An `__index` member is ignored, as the base's `__index` is set to the base afterwards | `__index` and `__newindex` in `meta` are fallbacks for keys the instance doesn't have (see [Metamethods](../../../REFERENCE.md#metamethods)). |
 | `f[[text]]` calls `f` | An error: write `f([[text]])`, or `f [[text]]` in a statement. |
 | `x = f {a}, b` passes `{a}` and `b` to `f` | Only the table is passed, as in Lua, which leaves `b` without a target, so it's an error. Only at the start of a statement does `f {a}, b` pass both. |
 | `x = 1, 2` drops the values without a target | An error. |
@@ -763,8 +763,8 @@ This compares Howlscript with MoonScript 0.5.0, which the converter reads.
 | A comprehension takes several `for` and `when` clauses: `[{x, y} for x in *xs for y in *ys]` | A single `for`, with at most one filter. Nest `for` loops instead, and combine conditions with `and`. |
 | A negative slice start is an index: `*t[-2,]` loops from -2, over nils first, and `*t[,,-1]` loops over nothing | A negative start counts from the end, so `*t[-2,]` gives the last two values. A negative step needs a start and a stop, as in `*t[-1, 1, -1]`, and is an error without them. |
 | `x = do ...` gives the value of the block's last statement | An error: a `do` block is a statement. |
-| Parameters and loop variables can shadow locals | An error; rename one of them (see [Scope](REFERENCE.md#scope)). |
-| A class body adds all its members before running its other statements | It runs top to bottom (see [Classes](REFERENCE.md#classes)). |
+| Parameters and loop variables can shadow locals | An error; rename one of them (see [Scope](../../../REFERENCE.md#scope)). |
+| A class body adds all its members before running its other statements | It runs top to bottom (see [Classes](../../../REFERENCE.md#classes)). |
 | A class body's locals are declared up front, so every method sees them | Each is declared at its assignment, as anywhere, so a method above it reads the global. The converter declares those with `local` at the top of the body. |
 | `count += 1` on a name that isn't a local is `local count = count + 1`, reading the global | An error: give the name a value first, or update a global through `_G`. |
 | A class's name is `nil` in its body, until the class is assigned to it at the end | The class is assigned to it at the `class` line, so the body can use it. `self` can't be assigned in the body. |
@@ -818,7 +818,7 @@ Howlscript also reports mistakes that MoonScript 0.5.0 compiles without complain
 | `(a using b) ->`, `(using nil) ->` | Parameters can't shadow locals, and `local x` declares a fresh local where one is needed. |
 | `local *`, `local ^` | `local a, b`, naming each. |
 | `(@x) =>` and `(@@x) =>`, setting `self.x` or `self.__class.x` from a parameter | A plain parameter, assigned in the body: `(x) => @x = x`, or `@@x = x`. |
-| `export x = v`, `export x`, `export *`, `export ^`, `export class Foo` | `_G.x = v`. Assigning to a name that isn't a visible local always declares a local, so globals are only set through `_G` (see [Globals](REFERENCE.md#globals)). `export` is an ordinary name. |
+| `export x = v`, `export x`, `export *`, `export ^`, `export class Foo` | `_G.x = v`. Assigning to a name that isn't a visible local always declares a local, so globals are only set through `_G` (see [Globals](../../../REFERENCE.md#globals)). `export` is an ordinary name. |
 | `x = class ...`, `class extends Base` (class expressions and anonymous classes) | A named class statement, then `x = Name`. |
 | A comprehension inside another, as in `[ [f(c) for c in *row] for row in *grid]` | The inner one in a named function: `row_of = (row) -> [f(c) for c in *row]`, then `[row_of(row) for row in *grid]`. |
 | `@__inherited: (child) =>`, called when a class is extended | Register the subclasses by hand, as in `Plugin:register(Spell)` after the class. `__inherited` is an ordinary name, and the converter warns about it. |
@@ -836,19 +836,19 @@ Howlscript also reports mistakes that MoonScript 0.5.0 compiles without complain
 - **`goto` and labels:** as in Lua, `goto done` and `::done::`. MoonScript 0.5.0 has
   no labels, and reads `goto done` as a call of a function `goto`.
 - **`<const>` and `<close>`:** Lua 5.4's attributes, after a name being declared, as
-  in `max <const> = 10` (see [Constants and closing](REFERENCE.md#constants-and-closing)).
+  in `max <const> = 10` (see [Constants and closing](../../../REFERENCE.md#constants-and-closing)).
 - **`\#`:** a `#` that doesn't start an interpolation in a double-quoted string, so
   `"\#{x}"` is the text `#{x}`. MoonScript 0.5.0 compiles it to Lua that doesn't load.
 - **`//=` and `^=`:** update with floor division and exponentiation, which MoonScript 0.5.0
   lacks.
 - **`is_a`:** `x is_a C` tests class membership, and `x is_a 'string'` a Lua type,
-  which MoonScript 0.5.0 lacks (see [Classes](REFERENCE.md#classes)). It isn't a
+  which MoonScript 0.5.0 lacks (see [Classes](../../../REFERENCE.md#classes)). It isn't a
   reserved word, so a MoonScript name `is_a` converts unchanged — but Howlscript then
   reads it as the operator when it sits between two values, as in `a is_a b`.
 - **Properties:** `get name: => @x` and `set name: (v) => ...` in a class body (see
-  [Properties](REFERENCE.md#properties)).
+  [Properties](../../../REFERENCE.md#properties)).
 - **Metamethods:** `meta {__tostring: => @x}` in a class body (see
-  [Metamethods](REFERENCE.md#metamethods)).
+  [Metamethods](../../../REFERENCE.md#metamethods)).
 - **Numbers:** all of LuaJIT's forms, where MoonScript 0.5.0 lacks `0XFF`, `1e+2`,
   hex floats such as `0x1p4`, and imaginary numbers such as `2i`.
 - **Hints:** errors for MoonScript habits like `\`, `!`, `f (x)`, braceless tables,

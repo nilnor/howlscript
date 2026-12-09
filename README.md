@@ -135,8 +135,8 @@ howlscript-moon-convert file.moon        # prints the Howlscript
 howlscript-moon-convert -w src/*.moon    # writes each .howl in place of its .moon
 ```
 
-[CONVERTING.md](CONVERTING.md) has its options, its Lua module, the rules it follows
-and how the two languages differ.
+[Its README](src/howlscript/moon_convert/README.md) has its options, its Lua module,
+the rules it follows and how the two languages differ.
 
 ## Developing
 
@@ -185,7 +185,7 @@ can be run again after a failed download. The specs are Howlscript, which busted
 
 The website, in `site/`, is built with [Zola](https://www.getzola.org), which
 `scripts/site` fetches into `.zola/`. Its reference and converting pages are made
-from REFERENCE.md and CONVERTING.md, and its manual from the chapters in
+from REFERENCE.md and the converter's README, and its manual from the chapters in
 `site/manual`, each example given a tab with its Lua, compiled by the checkout's
 Howlscript under Lua 5.4 from `setup-lua` and laid out by
 [StyLua](https://github.com/JohnnyMorganz/StyLua), fetched into `.stylua/`. The

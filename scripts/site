@@ -15,8 +15,8 @@
 # uses the AWS profile `howlscript` unless AWS_PROFILE names another. Further
 # arguments go to the AWS CLI, as in `site deploy --dryrun`.
 #
-# The reference and converting pages are made from REFERENCE.md and CONVERTING.md
-# each time this runs, so `serve` doesn't pick up changes to those. The manual's
+# The reference and converting pages are made from REFERENCE.md and the converter's
+# src/howlscript/moon_convert/README.md each time this runs, so `serve` doesn't pick up changes to those. The manual's
 # pages are made from site/manual by scripts/make-manual.lua, which adds the Lua of
 # each example, compiled with the checkout's Howlscript and laid out by StyLua
 # (scripts/setup-stylua fetches it). `serve` remakes them when a chapter changes.
@@ -36,10 +36,11 @@ fail() {
   exit 1
 }
 
-# Makes a page from a top-level Markdown file. Its first line, `# Title`, becomes the
-# page's title, and links to the other files become links to their pages, or to
-# GitHub for README.md, which has no page. A link to the manual on howlscript.io
-# becomes an internal one, which Zola checks. Further arguments are more sed options.
+# Makes a page from a Markdown file. Its first line, `# Title`, becomes the page's
+# title, and links to the top-level REFERENCE.md and README.md, relative to the
+# file, become links to the reference page, or to GitHub for README.md, which has no
+# page. A link to the manual on howlscript.io becomes an internal one, which Zola
+# checks. Further arguments are more sed options.
 make_page() {
   src=$1
   page=$2
@@ -52,9 +53,8 @@ make_page() {
     echo "title = \"$title\""
     echo '+++'
     sed -e 1d \
-      -e "s|](README\\.md|]($README|g" \
-      -e 's/](REFERENCE\.md/](@\/reference.md/g' \
-      -e 's/](CONVERTING\.md/](@\/converting.md/g' \
+      -e "s|](\\(\\.\\./\\)*README\\.md|]($README|g" \
+      -e 's|](\(\.\./\)*REFERENCE\.md|](@/reference.md|g' \
       -e 's|](https://howlscript\.io/manual/)|](@/manual/_index.md)|g' \
       "$@" "$ROOT/$src"
   } >"$SITE/content/$page"
@@ -115,7 +115,7 @@ esac
 "$ROOT/scripts/setup-stylua"
 make_page REFERENCE.md reference.md
 # Zola puts a fence's name=... on its pre as data-name, which the CSS shows as a label
-make_page CONVERTING.md converting.md \
+make_page src/howlscript/moon_convert/README.md converting.md \
   -e 's/^\( *```moonscript\)$/\1,name=MoonScript/' \
   -e 's/^\( *```howl\)$/\1,name=Howlscript/'
 # Pages of chapters since removed go too
