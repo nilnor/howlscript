@@ -36,7 +36,7 @@ Unpack it into a directory on the program's `package.path`, here `lib`:
 
 ```sh
 cd lib
-curl -L https://github.com/nilnor/howlscript/releases/download/v0.5.0/howlscript-0.5.0.tar.gz | tar -xz
+curl -L https://github.com/nilnor/howlscript/releases/download/v0.5.1/howlscript-0.5.1.tar.gz | tar -xz
 ```
 
 `require('howlscript')` finds it there when the path has an `init.lua` entry for

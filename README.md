@@ -64,7 +64,7 @@ local f, err = howlscript.loadstring(source, '=name', env)
 local f, err = howlscript.loadfile('path/file.howl', env)
 howlscript.dofile('path/file.howl', ...)
 howlscript.insert_loader()   -- from now on, require finds .howl modules too
-howlscript.version           -- '0.5.0'
+howlscript.version           -- '0.5.1'
 ```
 
 **Targets:** the Lua is for the Lua running the compiler, unless `to_lua` is given a
