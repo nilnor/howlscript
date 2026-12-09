@@ -2412,11 +2412,34 @@ function Compiler:func(e, no_return)
     end
   end
 
+  if self.usage and e.inline and not no_return then self:dropped_calls(e.body) end
   self:block(e.body, not no_return and IMPLICIT_RETURN or nil)
   self:pop_scope()
   self.fn = saved_fn
   E:sp()
   E:w('end')
+end
+
+local call_kinds = { Call = true, MethodCall = true, WithCall = true }
+
+-- For the linter: the calls ending the branches of a one-line function's body that
+-- is an `if` or `unless`, as in `-> if c then f(x)`. They're only called, as an `if`
+-- ending a function returns nothing, while `-> f(x) if c` would return f(x). A
+-- function with a block may well end in an `if` for its effects, so only the one-line
+-- form, which the modifier says better either way, is reported.
+function Compiler:dropped_calls(body)
+  local s = body[#body]
+  if #body ~= 1 or s.k ~= 'If' or s.decorator then return end
+  local branches = { s.else_body }
+  for _, b in ipairs(s.bodies) do branches[#branches + 1] = b end
+  for _, b in ipairs(branches) do
+    local last = b[#b]
+    local value = last and last.k == 'ExprStmt' and last.exprs[#last.exprs]
+    -- `-> if c` followed by a block reads as a function with a block
+    if value and call_kinds[value.k] and value.line == s.line then
+      self.usage:dropped_call(value, s.unless and 'unless' or 'if')
+    end
+  end
 end
 
 for name, method in pairs(Compiler) do

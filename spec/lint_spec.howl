@@ -2,7 +2,8 @@
 -- License: MIT (see LICENSE.md at the top-level directory of the distribution)
 
 -- The linter: the locals nothing reads, the names that are neither locals nor known
--- globals, and parameters read in their own or earlier parameters' defaults.
+-- globals, parameters read in their own or earlier parameters' defaults, and calls
+-- dropped by a one-line function ending in an 'if'.
 
 howlscript = require('howlscript')
 {:lint} = require('spec.support')
@@ -214,6 +215,47 @@ describe 'the linter', ->
       }, lint([[
         f = (a = [x for x in *b], b = {}) -> a
         f()
+      ]])
+
+  describe "calls dropped by a one-line function ending in an 'if'", ->
+    it 'reports a call ending a branch of the if, which is only called', ->
+      assert.same {
+        "1:28: this call's values are dropped, as a function ending in an 'if' returns nothing; to return them, write the call with 'if' after it, as in -> f(x) if c",
+      }, lint([[
+        f = (s = 'é') -> if s then tostring(s)
+        f()
+      ]])
+
+    it 'reports each branch, method calls and unless', ->
+      assert.same {
+        "1:26: this call's values are dropped, as a function ending in an 'unless' returns nothing; to return them, write the call with 'unless' after it, as in -> f(x) unless c",
+        "1:40: this call's values are dropped, as a function ending in an 'unless' returns nothing; to return them, write the call with 'unless' after it, as in -> f(x) unless c",
+      }, lint([[
+        f = (x) -> unless x then print(1) else x:upper()
+        f('a')
+      ]])
+
+    it 'reports one in a method', ->
+      assert.match lint([[
+        class A
+          m: (x) => if x then @n(x)
+      ]])[1], "2:23: this call's values are dropped"
+
+    it "says nothing of a modifier, a block, a function with a block, or a branch ending otherwise", ->
+      assert.same {}, lint([[
+        a = (x) -> tostring(x) if x
+        b = (x) -> if x then return tostring(x)
+        c = (x) ->
+          if x
+            print(x)
+        d = (t) -> if t then t.y = 1
+        e = (x) -> if x
+          print(x)
+        a(1)
+        b(1)
+        c(1)
+        d(1)
+        e(1)
       ]])
 
   describe 'a source that does not compile', ->

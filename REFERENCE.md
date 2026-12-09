@@ -699,7 +699,9 @@ broken = (n) ->
 ```
 
 A statement modifier is different: `(v) -> f(v) if v` returns `f(v)` when `v` holds,
-and nothing otherwise (see [Statement modifiers](#statement-modifiers)).
+and nothing otherwise (see [Statement modifiers](#statement-modifiers)). So
+`(v) -> if v then f(v)` returns nothing, and `howlscript lint` warns about the call
+there, whose values are dropped.
 
 `return` alone returns nothing, and `return if c` returns nothing when `c` holds.
 

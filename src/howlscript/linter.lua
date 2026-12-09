@@ -4,7 +4,9 @@
 -- The linter: warnings about names, from what the compiler recorded as it resolved
 -- them (see compiler.lua's e_Name and need_self, and Scope:declare). It reports a
 -- local that nothing reads, a name that no local declares and no known global
--- provides, and a parameter read in its own default or an earlier parameter's.
+-- provides, a parameter read in its own default or an earlier parameter's, and a
+-- call whose values are dropped because a one-line function ends in an `if` around
+-- it.
 --
 -- The compiler stops at the first error, so a file that doesn't compile gets no
 -- warnings; the language server keeps the last good parse while editing (see the
@@ -54,13 +56,19 @@ local Collector = {}
 Collector.__index = Collector
 
 local function new_collector()
-  return setmetatable({ decls = {}, reads = {}, ended = {}, early = {} }, Collector)
+  return setmetatable({ decls = {}, reads = {}, ended = {}, early = {}, dropped = {} }, Collector)
 end
 
 -- A read of a parameter in the default of `param`, its own or an earlier one's,
 -- where it holds the argument passed rather than its own default. `n` is the node.
 function Collector:early_param(n, param)
   self.early[#self.early + 1] = { node = n, param = param }
+end
+
+-- A call ending a branch of the `if` or `unless` (`kind`) that is a one-line
+-- function's body, whose values are dropped (see compiler.lua's dropped_calls).
+function Collector:dropped_call(n, kind)
+  self.dropped[#self.dropped + 1] = { node = n, kind = kind }
 end
 
 function Collector:declare(scope, decl)
@@ -181,6 +189,13 @@ local function warn(usage, known, source)
       or format("parameter '%s' is read in the default of '%s', before its own default applies",
         name, read.param)
     add('default', name, n.line, n.col, #name, message)
+  end
+
+  for _, call in ipairs(usage.dropped) do
+    local n = call.node
+    add('dropped', nil, n.line, n.col, 1, format(
+      "this call's values are dropped, as a function ending in an '%s' returns nothing; to return them, write the call with '%s' after it, as in -> f(x) %s c",
+      call.kind, call.kind, call.kind))
   end
 
   table.sort(warnings, function(a, b)

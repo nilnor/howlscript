@@ -72,6 +72,11 @@ It reports three things, one line per warning as `file:line:col: message`:
 - **a parameter read in a default** of its own or of an earlier parameter, as in
   `(a = b, b = 1) ->`, where it's still the argument passed, before its own default
   applies.
+- **a call dropped by a one-line function** ending in an `if` or `unless` around it,
+  as in `(x) -> if x then tostring(x)`, which returns nothing, as any function ending
+  in an `if` does. The call is only made, while `(x) -> tostring(x) if x` would
+  return its value. A function with a block may end in an `if` for its effects, so
+  only the one-line form is reported.
 
 ```howl
 count = ->
