@@ -51,9 +51,9 @@
 -- `self.ctx`: in a 'block', a 'header' (the head of an if, for, ...) or the 'bare'
 -- arguments of a call without parentheses it ends the statement, in 'call'
 -- arguments and 'table's it separates entries, and in a 'group' (parentheses), an
--- 'index' or a 'compr'ehension it's just whitespace. An 'inline' context marks an
--- inline body inside call arguments or a table, and otherwise defers to the
--- context around it.
+-- 'index', a 'compr'ehension or a function's 'params' it's just whitespace. An
+-- 'inline' context marks an inline body inside call arguments, a table or
+-- parameters, and otherwise defers to the context around it.
 --
 -- A call can leave out its parentheses only when it's a statement directly in a
 -- block, and only one level deep: calls in its arguments, and calls inside
@@ -265,12 +265,12 @@ function Parser:ends_here()
   if t.t == 'eof' then return true end
   if not t.first then return false end
   local k = self:kind()
-  return k ~= 'group' and k ~= 'index' and k ~= 'compr'
+  return k ~= 'group' and k ~= 'index' and k ~= 'compr' and k ~= 'params'
 end
 
--- Whether expression lists can continue past a ','. Inside call arguments and
--- tables it separates the entries, also after an inline body there, which it ends:
--- `f(-> a, b)` passes a function returning a, and b.
+-- Whether expression lists can continue past a ','. Inside call arguments, tables
+-- and parameters it separates the entries, also after an inline body there, which
+-- it ends: `f(-> a, b)` passes a function returning a, and b.
 function Parser:lists_allowed()
   local k = self:kind()
   return k == 'block' or k == 'header' or k == 'group'
@@ -1566,7 +1566,7 @@ end
 
 function Parser:params()
   local open = self:advance()
-  self:push('group')
+  self:push('params')
   local params = {}
 
   while not is_op(self.t, ')') do

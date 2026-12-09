@@ -119,6 +119,12 @@ describe 'functions', ->
         f(2)
       ]])
 
+    it 'end a one-line function in a default at a comma, before the next parameter', ->
+      assert.same {1, 2, 3, 4}, {run([[
+        f = (g = -> 1, n = 2, h = (-> 3, 4)) -> g(), n, h()
+        f()
+      ]])}
+
     it 'support varargs', ->
       assert.same {3, 'c'}, {run([[
         f = (...) ->

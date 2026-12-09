@@ -303,13 +303,14 @@ A body can also follow on the same line, as in `-> x + 1`, `if c then a else b`,
 `for x in *t do f(x)`, `while c do f()`, `do f()`, `when 1 then a` and `else b`. Such
 a body is a statement, which runs to the end of the line and can be a list. So
 `f = -> 1, 2` returns two values. Inside call arguments, with or without
-parentheses, and in a table, a `,` ends it instead, as it separates the entries
-there:
+parentheses, in a table and in a function's parameters, a `,` ends it instead, as it
+separates the entries there:
 
 ```howl
 f(-> a, b)                        -- passes a function returning a, and b
 pcall((...) -> obj:m(...), res)   -- passes a function and res
 t = {f: -> 1, g: 2}               -- two keys
+g = (on_done = -> nil, n = 1) -> n  -- two parameters
 ```
 
 To return several values from a function there, put it in parentheses, or give it a
