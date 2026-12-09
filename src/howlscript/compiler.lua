@@ -1997,7 +1997,17 @@ function Compiler:e_Name(e)
     end
   end
   self.E:w(e.v)
-  if self.usage then self.usage:read(e.v, decl, self.scope, e) end
+  if self.usage then
+    self.usage:read(e.v, decl, self.scope, e)
+    -- a parameter read in its own default or an earlier parameter's, outside a
+    -- function there, has the argument passed and not its own default
+    local defaulting = decl and decl.defaulting
+    if defaulting then
+      local fn = self.fn
+      while fn ~= defaulting.fn and fn.iife do fn = fn.parent end
+      if fn == defaulting.fn then self.usage:early_param(e, defaulting.param) end
+    end
+  end
 end
 
 function Compiler:e_Self(e)
@@ -2359,20 +2369,30 @@ function Compiler:func(e, no_return)
   -- '@x' reads the self a method takes implicitly, which nothing can name to mark
   -- it used, so the linter leaves it (see linter.lua's implicit check)
   if e.fat then self.scope:declare('self', e.line, e.col, 'parameter').implicit = true end
+  local decls = {}
   for i, p in ipairs(e.params) do
     if p.name then
       local decl = self:bind(p.name, p.tok, 'parameter')
+      decls[i] = decl
       -- a method written with '->' names its self to take the parameters after it,
       -- so the linter leaves that self alone when it isn't the only parameter
       if i == 1 and p.name == 'self' and #e.params > 1 then decl.leading_self = true end
     end
   end
 
-  for _, p in ipairs(e.params) do
+  for i, p in ipairs(e.params) do
     if p.default then
       E:stmt()
       E:w('if ' .. p.name .. ' == nil then ' .. p.name .. ' = ')
+      -- this parameter and the later ones don't have their defaults yet, which the
+      -- linter reports a read of (see e_Name)
+      for j = i, #e.params do
+        if decls[j] then decls[j].defaulting = { fn = self.fn, param = p.name } end
+      end
       self:expr(p.default)
+      for j = i, #e.params do
+        if decls[j] then decls[j].defaulting = nil end
+      end
       E:w(' end')
     end
   end

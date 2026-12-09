@@ -640,7 +640,9 @@ noop = ->
   ```
 - **Defaults:** any parameter except `...` can have a default, used when the argument
   is `nil`. Parameters are handled in the order they're written, so a default can use
-  earlier parameters.
+  earlier parameters. A later one, read in a default, is still the argument passed,
+  before its own default applies, and a parameter read in its own default is `nil`;
+  `howlscript lint` warns about both.
 - **`...`** is only available in functions that take it, not in functions nested in
   them, and at the top of a file.
 

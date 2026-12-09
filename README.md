@@ -93,8 +93,9 @@ the token the error is about.
 **Generated names** start with `__hs`, a prefix reserved for the compiler.
 
 **Linting:** `howlscript.lint(source, opts)` reports the names worth a second look: a
-local nothing reads, and a name that no local declares and no known global provides,
-which is how a name assigned in a block and read after it shows up. Each warning is
+local nothing reads, a name that no local declares and no known global provides,
+which is how a name assigned in a block and read after it shows up, and a parameter
+read in its own default or an earlier parameter's. Each warning is
 `{ kind, name, line, col, len, message }`, in the order they come in the source, with
 the column counting characters. A source that doesn't compile has no warnings to
 give, and returns the compile error as `to_lua` does. `opts.globals` names globals

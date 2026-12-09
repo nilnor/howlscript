@@ -56,7 +56,7 @@ howlscript lint -e 'x = 1'                   # a snippet
 howlscript lint --preset lua,busted spec/*.howl
 ```
 
-It reports two things, one line per warning as `file:line:col: message`:
+It reports three things, one line per warning as `file:line:col: message`:
 
 - **a local nothing reads**, as `unused local 'x'`, `unused parameter 'x'` or
   `unused loop variable 'x'`. A local assigned but never read is one too, and `_` is
@@ -66,7 +66,12 @@ It reports two things, one line per warning as `file:line:col: message`:
 - **a name that is neither a local nor a known global**, as `unknown global 'x'`.
   Since assigning a name that isn't a visible local declares a local, a global is
   only ever read here, so this is how a name assigned in a block and read after it
-  shows up: the read is of a global, and the warning says where the local ended.
+  shows up: the read is of a global, and the warning says where the local ended. A
+  function reading a name before the assignment that declares it shows up the same
+  way, and the warning says where that is.
+- **a parameter read in a default** of its own or of an earlier parameter, as in
+  `(a = b, b = 1) ->`, where it's still the argument passed, before its own default
+  applies.
 
 ```howl
 count = ->

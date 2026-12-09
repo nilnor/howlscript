@@ -1,8 +1,8 @@
 -- Copyright 2026 Nils Nordman
 -- License: MIT (see LICENSE.md at the top-level directory of the distribution)
 
--- The linter: the locals nothing reads, and the names that are neither locals nor
--- known globals.
+-- The linter: the locals nothing reads, the names that are neither locals nor known
+-- globals, and parameters read in their own or earlier parameters' defaults.
 
 howlscript = require('howlscript')
 {:lint} = require('spec.support')
@@ -187,6 +187,33 @@ describe 'the linter', ->
         a = 1
         b = 2
         print(c)
+      ]])
+
+  describe 'parameters read in defaults', ->
+    it 'reports a later parameter read in a default, which has the argument passed', ->
+      assert.same {
+        "1:10: parameter 'b' is read in the default of 'a', before its own default applies",
+      }, lint([[
+        f = (a = b, b = 1) -> a
+        f()
+      ]])
+
+    it 'reports a parameter read in its own default, where it is always nil', ->
+      assert.same {"1:19: parameter 'c' is read in its own default, where it's always nil"},
+        lint("f = (s = 'é', c = c) -> s .. c\nf()")
+
+    it 'says nothing of earlier parameters, or of a function in the default', ->
+      assert.same {}, lint([[
+        f = (a, b = a + 1, c = -> d, d = 2) -> b + c() + d
+        f(1)
+      ]])
+
+    it 'reports a read in a value block of the default', ->
+      assert.same {
+        "1:23: parameter 'b' is read in the default of 'a', before its own default applies",
+      }, lint([[
+        f = (a = [x for x in *b], b = {}) -> a
+        f()
       ]])
 
   describe 'a source that does not compile', ->

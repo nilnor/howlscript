@@ -49,8 +49,9 @@ compile.
 Usage: howlscript lint [options] (<file>|-e <code>|-)...
 
 Reports the names worth a second look in each input: a local that nothing reads,
-and a name that no local declares and no known global provides, which is how a name
-assigned in a block and read after it shows up. Each warning is one line,
+a name that no local declares and no known global provides, which is how a name
+assigned in a block and read after it shows up, and a parameter read in its own
+default or an earlier parameter's. Each warning is one line,
 'file:line:col: message'. Exits with 1 if an input doesn't compile or has warnings.
 
   -e, --eval <code>     lint <code>

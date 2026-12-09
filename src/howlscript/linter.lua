@@ -3,8 +3,8 @@
 
 -- The linter: warnings about names, from what the compiler recorded as it resolved
 -- them (see compiler.lua's e_Name and need_self, and Scope:declare). It reports a
--- local that nothing reads, and a name that no local declares and no known global
--- provides.
+-- local that nothing reads, a name that no local declares and no known global
+-- provides, and a parameter read in its own default or an earlier parameter's.
 --
 -- The compiler stops at the first error, so a file that doesn't compile gets no
 -- warnings; the language server keeps the last good parse while editing (see the
@@ -54,7 +54,13 @@ local Collector = {}
 Collector.__index = Collector
 
 local function new_collector()
-  return setmetatable({ decls = {}, reads = {}, ended = {} }, Collector)
+  return setmetatable({ decls = {}, reads = {}, ended = {}, early = {} }, Collector)
+end
+
+-- A read of a parameter in the default of `param`, its own or an earlier one's,
+-- where it holds the argument passed rather than its own default. `n` is the node.
+function Collector:early_param(n, param)
+  self.early[#self.early + 1] = { node = n, param = param }
 end
 
 function Collector:declare(scope, decl)
@@ -166,6 +172,15 @@ local function warn(usage, known, source)
       end
       add('global', name, read.node.line, read.node.col, #name, message)
     end
+  end
+
+  for _, read in ipairs(usage.early) do
+    local n, name = read.node, read.node.v
+    local message = name == read.param
+      and format("parameter '%s' is read in its own default, where it's always nil", name)
+      or format("parameter '%s' is read in the default of '%s', before its own default applies",
+        name, read.param)
+    add('default', name, n.line, n.col, #name, message)
   end
 
   table.sort(warnings, function(a, b)
