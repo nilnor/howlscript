@@ -395,8 +395,7 @@ a += 10              -- also -=, *=, /=, //=, %=, ^=, ..=, &=, |=, <<=, >>=, or=
 a++                  -- ++ and -- add or subtract 1
 t.count--
 a, b = b, a
-for x in *list
-  total += x         -- error: 'total' would be a new local of each iteration, gone after it; ...
+total += x           -- error: 'total' isn't a local, so this would make one from the global 'total'; ...
 ```
 
 - **Targets:** names, fields, indexes, `@x`, `@@x`, `.x` in a `with` block, and
@@ -405,13 +404,12 @@ for x in *list
   results, as in Lua. More values than targets is an error, as Lua would drop the
   extra ones: `x = 1, 2`, and `local x = 1, 2` too.
 - **Update operators:** `+=` and the others, `++` and `--` work on a single target,
-  and not on a pattern. They evaluate the target's object and key once. Like any
-  first assignment, one on a new name declares a local: `count += 1` is
-  `local count = count + 1`, reading the global `count`. In a loop's body, also
-  inside an `if` there, that would be a new local of each iteration, so it's an
-  error: the name needs a value before the loop. To update a global, go
-  through `_G`, as in `_G.count += 1` (see [Globals](#globals)). There's none for
-  `~`, as `~=` compares. `++` and `--` only follow a name, as in `x++` and
+  and not on a pattern. They evaluate the target's object and key once. A name
+  updated must be a visible local: as a first assignment, `count += 1` would declare
+  a local from the global `count`, which is nearly always a missing first value, so
+  it's an error. Give the name a value first, also before a loop that updates it,
+  and update a global through `_G`, as in `_G.count += 1` (see
+  [Globals](#globals)). There's none for `~`, as `~=` compares. `++` and `--` only follow a name, as in `x++` and
   `t.count--`, so an index takes `t[i] += 1`.
 - **A statement:** assignment is not an expression. `a = b = 1` is an error, and so is
   `if x = f()`.
@@ -1071,7 +1069,7 @@ statement:
   assigns only then. It declares `x` outside the condition, where it can be used.
 - **New names in a `for`:** a `for` modifier runs its statement as the body of the
   loop, so a name it declared would be a local of each iteration. That's an error:
-  in `total += x for x in *items`, `total` needs a value before the loop.
+  in `last = x for x in *items`, `last` needs declaring before the loop.
 - **Binding:** a modifier binds to the innermost inline body, so in
   `handler: (f) -> open(f) if f` the `if` is part of the function. So does a `for`
   modifier, also inside brackets: in `{add: (t) -> total += x for x in *t}` the loop
@@ -1087,7 +1085,7 @@ print(label)                  -- 'item', or nil
 first = (t) -> t[1] if t      -- returns t[1] when t holds, and nothing otherwise
 fns = [(-> x) for x in *items]  -- a list of functions, one per item
 fns = [-> x for x in *items]    -- error: a one-line function followed by 'for' is unclear here; ...
-size += #x for x in *items      -- error: 'size' would be a new local of each iteration, gone after it; ...
+last = x for x in *items        -- error: 'last' would be a new local of each iteration, gone after it; ...
 ```
 
 ### Blocks as expressions

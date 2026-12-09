@@ -207,14 +207,23 @@ describe 'assignment', ->
         calls, t[1].n
       ]])}
 
-    it 'declare a local when the name is new, reading the global', ->
-      assert.match compile('y or= 3'), '^local y = y or 3'
+    it 'reject a name that is not a local, which would read the global', ->
+      err = compile_error("s = 'é'\nf = ->\n  count += 1")
+      assert.match err, "^spec:3:3: 'count' isn't a local, so this would make one from the global 'count'; give it a value first, or update the global through _G.count"
+      assert.match compile_error('y or= 3'), "'y' isn't a local"
+      assert.match compile_error('n++'), "'n' isn't a local"
+      assert.match compile_error('for x in *items\n  if x\n    total += x'), "'total' isn't a local"
+      assert.match compile_error('total += x for x in *items'), "'total' isn't a local"
+
+    it 'update a local declared in an outer function, and a global through _G', ->
       env = {count: 1}
-      assert.same {2, 1}, {run([[
-        f = ->
-          count += 1
-          count
+      env._G = env
+      assert.same {3, 2}, {run([[
+        n = 1
+        f = -> n += 2
         f()
+        _G.count += 1
+        n
       ]], env), env.count}
 
     it 'evaluates a complex index only once', ->

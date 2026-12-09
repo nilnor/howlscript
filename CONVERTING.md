@@ -722,6 +722,8 @@ reports both:
 - expressions kept for their effect;
 - parameters and loop variables shadowing a local;
 - a `self` parameter of a `=>` method;
+- an update of a name that isn't a local, as in `count += 1`, which MoonScript made
+  `local count = count + 1`;
 - assignments in `if` and `with` headers;
 - `__inherited` hooks, warned about, as nothing calls them.
 
@@ -763,6 +765,8 @@ This compares Howlscript with MoonScript 0.5.0, which the converter reads.
 | `x = do ...` gives the value of the block's last statement | An error: a `do` block is a statement. |
 | Parameters and loop variables can shadow locals | An error; rename one of them (see [Scope](REFERENCE.md#scope)). |
 | A class body adds all its members before running its other statements | It runs top to bottom (see [Classes](REFERENCE.md#classes)). |
+| A class body's locals are declared up front, so every method sees them | Each is declared at its assignment, as anywhere, so a method above it reads the global. The converter declares those with `local` at the top of the body. |
+| `count += 1` on a name that isn't a local is `local count = count + 1`, reading the global | An error: give the name a value first, or update a global through `_G`. |
 | A class's name is `nil` in its body, until the class is assigned to it at the end | The class is assigned to it at the `class` line, so the body can use it. `self` can't be assigned in the body. |
 | `goto` can be a variable name | An error, like the other Lua keywords Howlscript doesn't use. |
 | `import`, `from`, `using` and `extends` are reserved | They're ordinary names; `extends` only means something after a class name. |
@@ -789,9 +793,8 @@ Howlscript also reports mistakes that MoonScript 0.5.0 compiles without complain
 - **More values than targets,** as in `x = 1, 2`, where the extra values are dropped.
 - **A `not` on the left of a comparison,** as in `not a == b`, which is `(not a) == b`,
   and **chained comparisons,** as in `0 < x < 10`.
-- **A new name in a `for` modifier,** as in `total += x for x in *items`, which
-  declares a local of each iteration, and **an update of a new name in a loop's
-  body,** which does too.
+- **A new name in a `for` modifier,** as in `last = x for x in *items`, which
+  declares a local of each iteration.
 - **A new name read in its own value,** where it's declared but still `nil`: outside
   a function in the value, as in `arg = [a for a in *arg]` or
   `tostring, f = tostring, -> 1`.

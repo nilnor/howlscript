@@ -848,25 +848,18 @@ function Compiler:loop_head(s, assigned)
   return 1
 end
 
--- Raises the error for the new name `t` declared in a loop body, by an update when
--- `update` is set.
-function Compiler:per_iteration_error(t, update)
-  local hint = update
-    and "give it a value before the loop, which the loop then updates"
-    or format("declare it before the loop with 'local %s'", t.v)
-  self:error(format("'%s' would be a new local of each iteration, gone after it; %s",
-    t.v, hint), t, #t.v)
-end
-
 -- The statement of a `for` modifier is the loop's body, so a name it declared would
 -- be a local of each iteration, gone after it. `stmt` may be wrapped in the if of
--- the modifier's filter.
+-- the modifier's filter. An update of a new name is an error anywhere (see
+-- stmt_Update).
 function Compiler:no_new_names(stmt)
   if stmt.k == 'If' and not stmt.decorator then stmt = stmt.bodies[1][1] end
-  local targets = stmt.k == 'Assign' and stmt.targets or stmt.k == 'Update' and { stmt.target }
+  local targets = stmt.k == 'Assign' and stmt.targets
   local function check(t)
     if t.k == 'Name' and self.scope:is_fresh(t.v) then
-      self:per_iteration_error(t, stmt.k == 'Update')
+      self:error(format(
+        "'%s' would be a new local of each iteration, gone after it; declare it before the loop with 'local %s'",
+        t.v, t.v), t, #t.v)
     elseif t.k == 'Pattern' then
       for _, entry in ipairs(t.entries) do check(entry.target) end
     end
@@ -1587,15 +1580,12 @@ function Compiler:stmt_Update(s)
   local t = target
   if target.k == 'Name' then
     self:check_name(target.v, target)
-    -- like any first assignment, it declares a local: `local x = x + 1`, where the
-    -- right-hand side still sees the outer x
+    -- as a first assignment it would declare a local from the global of its name,
+    -- `local x = x + 1`, which is nearly always a missing initial value
     if self.scope:is_fresh(target.v) then
-      -- in a loop, that's a new local updating the outer x on each iteration
-      if self.fn.loop then self:per_iteration_error(target, true) end
-      E:w('local ' .. target.v .. ' = ')
-      self:expr({ k = 'Binop', op = s.op, l = target, r = s.value, op_tok = s.op_tok })
-      self.scope:declare(target.v, s.line, s.col)
-      return
+      self:error(format(
+        "'%s' isn't a local, so this would make one from the global '%s'; give it a value first, or update the global through _G.%s",
+        target.v, target.v, target.v), target, #target.v)
     end
     self:check_not_const(target)
   elseif target.k == 'Field' and target.obj.k ~= 'Super' then

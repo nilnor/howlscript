@@ -212,7 +212,7 @@ else
   sign = 'negative'
 
 unless done
-  attempts += 1
+  retry()
 
 local pace
 switch gear

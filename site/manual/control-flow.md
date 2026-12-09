@@ -165,12 +165,12 @@ for n in *{1, 2, 3}
 print(total)            -- 6
 ```
 
-Without one, the update would declare a new local in each iteration, starting from
-the global of that name, so it's an error:
+Without one, the update would declare a new local, starting from the global of that
+name, so it's an error, in a loop as anywhere:
 
 ```howl
 for n in *{1, 2, 3}
-  count += 1            -- error: 'count' would be a new local of each iteration, gone after it; give it a value before the loop, which the loop then updates
+  count += 1            -- error: 'count' isn't a local, so this would make one from the global 'count'; give it a value first, or update the global through _G.count
 ```
 
 ### Over a list
@@ -322,8 +322,8 @@ The modifier applies to the whole statement:
 - **Values:** a modified expression ending a function is returned when the condition
   holds, and nothing otherwise.
 - **Loops:** a `for` modifier runs its statement as the loop's body, so it can't
-  declare a name, which would be a new local of each iteration. Give the name a value
-  before the loop: `total = 0`, then `total += item.size for item in *items`.
+  declare a name, which would be a new local of each iteration. Declare the name
+  before the loop: `local last`, then `last = item for item in *items`.
 
 ```howl
 count = 3
