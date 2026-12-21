@@ -93,9 +93,9 @@ From a checkout, that's `luarocks make howlscript-moon-convert-scm-1.rockspec`.
 
 ## Editor support
 
-Editor plugins for Howlscript are still to come; the
-[manual's chapter on editors](@/manual/editors.md) will list them. Until then, an
-editor's MoonScript highlighting comes close for `.howl` files.
+Editor plugins for Howlscript are still to come. Until then,
+[Tool support](@/manual/tools.md) has its grammar, for highlighting it on your own
+site, and how to check it as you type.
 
 ## Next steps
 
