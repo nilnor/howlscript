@@ -65,6 +65,40 @@ On failure it returns `nil`, the formatted error and the error as a table,
   running the compiler. An unknown target is an error. The reference's
   [Lua versions](@/reference.md#lua-versions) has how the Lua differs between them.
 
+## Linting
+
+`lint` returns the warnings
+[`howlscript lint`](@/manual/command.md#linting) reports:
+
+```lua
+local source = 'total = 0\nprint(totl)\n'
+for _, w in ipairs(howlscript.lint(source)) do
+  print(w.line, w.col, w.message)
+end
+-- 1  1  unused local 'total'
+-- 2  7  unknown global 'totl'
+```
+
+Each warning is a table, `{ kind, name, line, col, len, message }`, in the order
+they come in the source:
+
+- **`kind`** is `unused` (a local nothing reads), `global` (a name that is neither a
+  local nor a known global), `default` (a parameter read in a default) or `dropped`
+  (a call dropped by a one-line function ending in an `if`).
+- **`name`** is the name it's about, when it's about one.
+- **`col`** counts characters, as the messages do, and `len` is the length in bytes
+  of what it's about.
+
+A source that doesn't compile has no warnings to give, so `lint` returns `nil`, the
+formatted error and the error as a table, as `to_lua` does. Its options:
+
+- **`globals`** lists names that are globals rather than mistakes, as in
+  `{ globals = { 'love' } }`.
+- **`presets`** lists the sets of known globals to take: `lua`, the globals of the
+  Luas Howlscript supports, and `busted`, the globals its specs run with. Without it,
+  only `lua`.
+- **`chunkname`** and **`target`** are `to_lua`'s.
+
 ## Errors
 
 A compile error reads `file:line:col: message`, followed by the line it's on and a
