@@ -10,9 +10,19 @@ local function loads(code)
   return load(code, '=probe', 't') ~= nil
 end
 
+local u_escapes = loads('return "\\u{41}"')
+local u_escape_max = 0x10FFFF
+if not u_escapes or loads('return "\\u{7FFFFFFF}"') then
+  -- Lua 5.2 and portable convert these to UTF-8 bytes; 5.4+ accepts the full range
+  u_escape_max = 0x7FFFFFFF
+end
+local u_escape_surrogates = not u_escapes or loads('return "\\u{D800}"')
+
 return {
   -- `\u{XXX}` escapes in strings, which Lua 5.2 lacks
-  u_escapes = loads('return "\\u{41}"'),
+  u_escapes = u_escapes,
+  u_escape_max = u_escape_max,
+  u_escape_surrogates = u_escape_surrogates,
 
   -- assigning to the variables of a for loop, which Lua 5.5 makes constants
   assignable_loop_vars = loads('for i = 1, 1 do i = 2 end'),

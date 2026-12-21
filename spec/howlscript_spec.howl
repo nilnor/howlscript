@@ -73,6 +73,16 @@ describe 'howlscript', ->
           howlscript.to_lua('x = a & 1', target: 'luajit')
         assert.equals 'local x = a & 1', howlscript.to_lua('x = a & 1', target: 'luajit-2026')
 
+      it 'checks Unicode escapes against the target', ->
+        _, err = howlscript.to_lua([[x = '\u{110000}']], target: 'luajit')
+        assert.match err, 'UTF%-8 value too large'
+        _, err = howlscript.to_lua([[x = '\u{D800}']], target: 'luajit')
+        assert.match err, 'surrogate'
+        assert.equals "local x = '\\u{D800}'",
+          howlscript.to_lua([[x = '\u{D800}']], target: '5.3')
+        assert.equals "local x = '\\u{7FFFFFFF}'",
+          howlscript.to_lua([[x = '\u{7FFFFFFF}']], target: '5.4')
+
       it 'compiles Lua that loads on every Lua for portable', ->
         lua = howlscript.to_lua(src, target: 'portable')
         assert.equals dedent([[

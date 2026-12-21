@@ -179,7 +179,10 @@ end
 ## Unicode escapes on Lua 5.2
 
 Strings take `\u{XXX}` escapes on every Lua. Lua 5.2 lacks them, so there, and in
-portable Lua, they become decimal escapes of the character's UTF-8 bytes:
+portable Lua, they become decimal escapes of the character's UTF-8 bytes. The value
+is checked against the target: LuaJIT and 5.3 accept up to `10FFFF` (LuaJIT rejects
+surrogates), while 5.4 and 5.5 accept up to `7FFFFFFF`; 5.2 and portable accept the
+same range through their decimal conversion:
 
 ```howl
 greeting = "caf\u{e9}"     -- in Lua 5.2: "caf\195\169"

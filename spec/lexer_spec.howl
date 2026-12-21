@@ -148,6 +148,14 @@ describe 'howlscript.lexer', ->
     it 'reports empty interpolations', ->
       assert.match tostring(lex_error('"#{}"')), 'empty string interpolation'
 
+    it 'rejects invalid escapes with a byte position and length', ->
+      err = lex_error([[x = 'é\[']])
+      assert.equals "invalid escape sequence '\\['", err.message
+      assert.same {1, 8, 2}, {err.line, err.col, err.len}
+      assert.match lex_error([[x = '\256']]).message, 'decimal escape too large'
+      assert.match lex_error([[x = '\x4']]).message, 'hexadecimal'
+      assert.match lex_error([[x = '\u{}']]).message, 'Unicode'
+
     it 'handles multibyte text', ->
       t = token([['åäö #{x}']])
       assert.same {'åäö #{x}'}, t.parts

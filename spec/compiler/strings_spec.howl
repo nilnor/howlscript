@@ -1,11 +1,24 @@
 -- Copyright 2026 Nils Nordman
 -- License: MIT (see LICENSE.md at the top-level directory of the distribution)
 
-{:run} = require('spec.support')
+{:run, :compile_error} = require('spec.support')
 
 describe 'strings', ->
   it 'keep escapes as Lua has them', ->
     assert.equals 'a\tb\n"\'\\', run([['a\tb\n"\'\\']])
+
+  it 'take hexadecimal and decimal escapes', ->
+    assert.equals 'A A B', run([['\x41 \065 \066']])
+
+  it 'reject invalid escapes at compile time', ->
+    assert.match compile_error([[x = '\[']]), "invalid escape sequence"
+    assert.match compile_error([[x = '\256']]), 'decimal escape too large'
+    assert.match compile_error([[x = '\x4']]), 'hexadecimal'
+    assert.match compile_error([[x = '\u{}']]), 'Unicode'
+
+  it 'skip whitespace after \\z, including line breaks', ->
+    assert.equals 'ab', run([['a\z
+  b']])
 
   it 'take \\u{XXX} escapes, also in Lua 5.2, which lacks them', ->
     assert.same {'Hé€😀', 'é is \\u{e9}', 'café'}, {run([[

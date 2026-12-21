@@ -90,9 +90,12 @@ error on other Luas. A letter or `_` right after a number is an error, as in `12
 ### Strings
 
 - **Quoted strings:** `'single'` and `"double"` quoted strings take Lua's escapes,
-  and `\u{XXX}` on every Lua. They can span lines, and keep the line breaks. So a
-  missing closing quote shows up as an unterminated string further on, and the
-  error names the last string that ran over a line break.
+  and `\u{XXX}` on every Lua. Invalid escapes are compile errors at the escape's
+  position. Decimal escapes must be at most 255, hexadecimal escapes need two
+  digits, and Unicode escapes are checked against the target Lua. `\z` skips
+  following whitespace, including line breaks. They can span lines, and keep the
+  line breaks. So a missing closing quote shows up as an unterminated string
+  further on, and the error names the last string that ran over a line break.
 - **Interpolation:** double quoted strings interpolate `#{expr}`, so `"#{a} + #{b}"` is
   `tostring(a) .. " + " .. tostring(b)`, with Lua's `tostring`, even where a local
   has its name. The expression can hold strings and braces of its own, and an empty
@@ -110,6 +113,8 @@ greeting = "Hello, #{name}!"
 summary = "#{#items} items, #{sum(items)} in total"   -- any expression
 pattern = '#{x}'           -- single quotes: the text #{x}, as it is
 row = 'a\tb\n'
+bad = 'a\[b'              -- error: invalid escape sequence '\['
+large = '\256'             -- error: decimal escape too large
 two_lines = 'one
 two'                       -- 'one\ntwo'
 ffi.cdef([[

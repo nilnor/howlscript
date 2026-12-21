@@ -84,6 +84,51 @@ local function utf8_escapes(cp)
   return concat(escapes)
 end
 
+local simple_escapes = {
+  a = true, b = true, f = true, n = true, r = true, t = true, v = true,
+  z = true, ['\\'] = true, ['"'] = true, ["'"] = true,
+}
+
+-- Returns the source length of an escape, and for \u{XXX} its value.
+-- Invalid escapes are errors here, where their source position is still known.
+local function scan_escape(self, src, pos, q)
+  local nb = byte(src, pos + 1)
+  local char = sub(src, pos + 1, pos + 1)
+  if char == '#' and q == '"' then return 2 end
+  if nb == B_NL or nb == B_CR or simple_escapes[char] then return 2 end
+  if char == 'x' then
+    if not match(src, '^%x%x', pos + 2) then
+      self:error('invalid hexadecimal escape; expected two hexadecimal digits', pos, nil, nil, 2)
+    end
+    return 4
+  elseif nb >= byte('0') and nb <= byte('9') then
+    local digits = match(src, '^%d+', pos + 1)
+    local decimal = sub(digits, 1, 3)
+    if tonumber(decimal) > 255 then
+      self:error('decimal escape too large', pos, nil, nil, #decimal + 1)
+    end
+    return #decimal + 1
+  elseif char == 'u' then
+    local hex = match(src, '^{(%x+)}', pos + 2)
+    if not hex then
+      self:error('invalid Unicode escape; expected \\u{XXX}', pos, nil, nil, 2)
+    end
+    local cp = tonumber(hex, 16)
+    local max = self.target.u_escape_max or (self.target.u_escapes and 0x10FFFF or 0x7FFFFFFF)
+    if not cp or cp > max then
+      self:error('UTF-8 value too large', pos, nil, nil, #hex + 4)
+    end
+    local surrogates = self.target.u_escape_surrogates
+    if surrogates == nil then surrogates = not self.target.u_escapes end
+    if self.target.u_escapes and not surrogates and cp >= 0xD800 and cp <= 0xDFFF then
+      self:error('UTF-8 surrogate escapes are not supported by this Lua', pos, nil, nil, #hex + 4)
+    end
+    return #hex + 4, cp
+  end
+  char = match(src, '^[%z\1-\127\194-\244][\128-\191]*', pos + 1) or char
+  self:error(format("invalid escape sequence '\\%s'", char), pos, nil, nil, #char + 1)
+end
+
 local Lexer = {}
 Lexer.__index = Lexer
 
@@ -100,9 +145,9 @@ local function new_lexer(src, pos, line, line_start, indent, tokens)
   }, Lexer)
 end
 
-function Lexer:error(message, pos, line, line_start)
+function Lexer:error(message, pos, line, line_start, len)
   pos = pos or self.pos
-  raise(message, line or self.line, pos - (line_start or self.line_start) + 1)
+  raise(message, line or self.line, pos - (line_start or self.line_start) + 1, len)
 end
 
 function Lexer:newline()
@@ -199,6 +244,33 @@ function Lexer:quoted_string(q)
     self:error(message, spos, sline, sline_start)
   end
 
+  -- Lua's \z skips following whitespace, including raw line breaks. Keep those
+  -- breaks in the output so the following Lua statement stays on its source line.
+  local function skip_z(pos)
+    local ws = match(src, '^%s*', pos)
+    if #ws == 0 then return pos end
+    buf[#buf + 1] = ws
+    local stop = pos + #ws
+    while pos < stop do
+      local wb = byte(src, pos)
+      if wb == B_NL then
+        pos = pos + 1
+        self.pos = pos
+        self:newline()
+        spans_lines = true
+      elseif wb == B_CR then
+        pos = pos + 1
+        if byte(src, pos) == B_NL then pos = pos + 1 end
+        self.pos = pos
+        self:newline()
+        spans_lines = true
+      else
+        pos = pos + 1
+      end
+    end
+    return pos
+  end
+
   while true do
     local b = byte(src, pos)
     if not b then
@@ -211,18 +283,20 @@ function Lexer:quoted_string(q)
       if not nb then
         unterminated()
       end
-      local hex = nb == B_U and not self.target.u_escapes and match(src, '^{(%x+)}', pos + 2)
-      local cp = hex and tonumber(hex, 16)
+      local consumed, cp = scan_escape(self, src, pos, q)
       if nb == B_HASH and q == '"' then
         -- \# is a # that doesn't start an interpolation, which Lua knows as plain #
         buf[#buf + 1] = '#'
-        pos = pos + 2
-      elseif cp and cp <= 0x7FFFFFFF then
-        buf[#buf + 1] = utf8_escapes(cp)
-        pos = pos + #hex + 4
-      else
+        pos = pos + consumed
+      elseif nb == byte('z') then
         buf[#buf + 1] = sub(src, pos, pos + 1)
-        pos = pos + 2
+        pos = skip_z(pos + consumed)
+      elseif nb == B_U and not self.target.u_escapes then
+        buf[#buf + 1] = utf8_escapes(cp)
+        pos = pos + consumed
+      else
+        buf[#buf + 1] = sub(src, pos, pos + consumed - 1)
+        pos = pos + consumed
         if nb == B_NL then
           self.pos = pos
           self:newline()

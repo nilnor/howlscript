@@ -69,6 +69,10 @@ describe 'line alignment', ->
     lua = compile("x = 'a\nb'\ny = 1")
     assert.equals 3, line_of(lua, 'local y = 1')
 
+  it 'keeps lines after \\z skips a line break', ->
+    lua = compile("x = 'a\\z\n  b'\ny = 1")
+    assert.equals 3, line_of(lua, 'local y = 1')
+
   it 'keeps the lines of classes', ->
     lua = compile([[
       class A extends B
