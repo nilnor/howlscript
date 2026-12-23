@@ -79,6 +79,7 @@ not  or  return  switch  then  true  unless  when  while  with
 range = {start: 1, end: 10}
 print(range.end)  -- 10
 end = 10          -- error: 'end' is a Lua keyword and can't be used as a variable name
+f = function(x) return x end  -- error: functions are written with an arrow and have no 'end'; write (x) -> here
 ```
 
 ### Numbers
@@ -376,6 +377,7 @@ comprehension (see [Comprehensions](#comprehensions)), so `[1]` is an error.
 
 ```howl
 t = {a:b}       -- error: method reference without a call; ... or add a space after ':' for a key
+t = {a = 1}     -- error: a key takes ':' rather than '=', as in a: value
 t = [1]         -- error: expected 'for' in a list comprehension; table literals use {}
 t = {a: 1, 'a': 2}  -- error: 'a' is already given on line ... of this table
 ```

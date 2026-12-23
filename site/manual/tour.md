@@ -362,7 +362,8 @@ up when it compiles:
   `0 < x < 10`, values that an assignment has no target for (`x = 1, 2`), and `--[[`,
   which isn't a block comment here.
 
-When code falls foul of one of these, the compile error says how to fix it:
+When code falls foul of one of these, or has a habit from Lua such as an `end`,
+`function(x)` or `{a = 1}`, the compile error says how to fix it:
 
 ```sh
 $ howlscript compile -e "label = if n == 1 then 'item' else 'items'"

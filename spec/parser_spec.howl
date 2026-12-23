@@ -219,6 +219,49 @@ describe 'howlscript.parser', ->
       assert.match compile_error('x = class Foo'), 'a class can only be declared as a statement'
 
   describe 'forms that Howlscript lacks', ->
+    it "reject Lua's functions, showing them with an arrow", ->
+      err = compile_error("s = 'é'\nadd = function(a, b) return a + b end")
+      assert.match err, "functions are written with an arrow and have no 'end'; write %(a, b%) %-> here"
+      assert.match err, '^spec:2:7:'
+      for {src, hint} in *{
+        {'f = function() end', 'write %-> here'},
+        {'f(1, function(...) g(...) end)', 'write %(%.%.%.%) %-> here'},
+        {'function f(x)\n  g(x)\nend', 'write f = %(x%) %-> here'},
+        {'local function f(x)\n  g(x)\nend', 'write f = %(x%) %-> here'},
+        {'function a.b.c()\nend', 'write a%.b%.c = %-> here'},
+        {'function obj:name(x)\nend', 'write obj%.name = %(x%) => here'},
+        {'return function(x) end', 'write %(x%) %-> here'}
+      }
+        assert.match compile_error(src), hint
+
+    it "reject Lua's end where it closes a block", ->
+      err = compile_error("if ok then\n  s = 'é'\nend")
+      assert.match err, "blocks end where their indentation does, so there's no 'end'; remove it"
+      assert.match err, '^spec:3:1:'
+      for src in *{'if ok then f() end', 'if ok then x = y end', 'if ok then return end',
+          'if ok then return x end', 'for i = 1, 3 do break end', 'while ok do\n  if x then\n    f()\n  end\nend',
+          'if a then if b then f() end end', 'if ok then x = 1 end'}
+        assert.match compile_error(src), "there's no 'end'; remove it"
+
+    it 'leave end and function as keys, fields and methods, and an error as variables', ->
+      assert.same {1, 2, 3, 4}, {run([[
+        t = {end: 1, function: 2, m: {end: => 3}}
+        t.m.function = 4
+        t.end, t.function, t.m:end(), t.m.function
+      ]])}
+      for src in *{'x = end', 'f(end)', 'end = 1', 'x = end + 1'}
+        assert.match compile_error(src), "'end' is a Lua keyword and can't be used as a variable name"
+
+    it 'reject = after a key, with a hint', ->
+      err = compile_error("t = {'é', a = 1}")
+      assert.match err, "a key takes ':' rather than '=', as in a: value"
+      assert.match err, '^spec:1:13:'
+      assert.match compile_error('t = {\n  a: 1\n  end = 2\n}'), 'as in end: value'
+      assert.match compile_error('f(1, name = 2)'), 'as in name: value'
+      assert.match compile_error('t = {["a b"] = 1}'), 'as in %[key%]: value'
+      assert.match compile_error('t = {[k] = 1}'), 'as in %[key%]: value'
+      assert.match compile_error('f "x", {a = 1}'), 'as in a: value'
+
     it 'reject repeat ... until with a hint', ->
       err = compile_error("s = 'é'\nrepeat\n  f()\nuntil done")
       assert.match err, "Howlscript has no repeat %.%.%. until; loop with 'while true' and break where the condition goes"

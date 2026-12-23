@@ -208,10 +208,50 @@ function Parser:matching(i)
   end
 end
 
--- Reports an unexpected token, with a hint when it looks like MoonScript habits.
+-- Reports a Lua function, `function name(params)`, whose `function` is at index i,
+-- showing it as Howlscript writes it.
+function Parser:lua_function(i)
+  local toks = self.toks
+  local start, name, arrow = toks[i], '', '->'
+  i = i + 1
+  while not toks[i].first and (is_name_like(toks[i]) or is_op(toks[i], '.') or is_op(toks[i], ':')) do
+    if is_op(toks[i], ':') then
+      -- function obj:m() takes self
+      name, arrow = name .. '.', '=>'
+    else
+      name = name .. toks[i].v
+    end
+    i = i + 1
+  end
+  local params = {}
+  local close = is_op(toks[i], '(') and self:matching(i)
+  for j = i + 1, (close or 0) - 1 do
+    if not is_op(toks[j], ',') then params[#params + 1] = tostring(toks[j].v) end
+  end
+  self:error(string.format("functions are written with an arrow and have no 'end'; write %s%s%s here",
+    name ~= '' and name .. ' = ' or '', #params > 0 and '(' .. table.concat(params, ', ') .. ') ' or '',
+    arrow), start)
+end
+
+function Parser:lua_end(t)
+  self:error("blocks end where their indentation does, so there's no 'end'; remove it", t)
+end
+
+-- Whether the `end` at the current token closes a block, as in Lua, rather than
+-- being used as a name: it starts a line or follows a word, and nothing follows it
+-- but another `end` or what could follow a block.
+function Parser:closes_block()
+  local t, n, prev = self.t, self:peek(1), self.toks[self.i - 1]
+  return (t.first or not prev or prev.t ~= 'op')
+    and (n.first or n.t == 'eof' or is_closer(n) or is_op(n, ',') or (n.t == 'name' and n.v == 'end'))
+end
+
+-- Reports an unexpected token, with a hint when it looks like a habit from Lua or
+-- MoonScript.
 function Parser:unexpected(t)
   t = t or self.t
   local prev = self.toks[self.i - 1]
+  if t.t == 'name' and t.v == 'end' then self:lua_end(t) end
   if is_op(t, '(') and t.sb and not t.first then
     self:error("no space is allowed between a function and the '(' of its call, as in f(x)", t)
   elseif is_op(t, '[') and t.sb and not t.first then
@@ -921,6 +961,10 @@ end
 
 function Parser:local_()
   local t = self:advance()
+  local n = self:peek(1)
+  if self.t.t == 'name' and self.t.v == 'function' and n.t == 'name' and not n.first then
+    self:lua_function(self.i)
+  end
   local names, attribs = self:names('declare')
   local values
   if self:accept_op('=') then
@@ -1032,6 +1076,12 @@ function Parser:primary()
   local at_start = self.i == self.bare_at
 
   if tt == 'name' then
+    if v == 'function' then
+      local n = self:peek(1)
+      if not n.first and (is_op(n, '(') or n.t == 'name') then self:lua_function(self.i) end
+    elseif v == 'end' and self:closes_block() then
+      self:lua_end(t)
+    end
     self:advance()
     if v == 'super' then
       e = node('Super', t)
@@ -1227,6 +1277,11 @@ end
 function Parser:entry_kind()
   local t, n = self.t, self:peek(1)
 
+  if (is_name_like(t) or t.t == 'string') and is_op(n, '=') and not n.first and self:kind() ~= 'bare' then
+    local key = t.t == 'string' and "'text'" or t.v
+    self:error(string.format("a key takes ':' rather than '=', as in %s: value", key), n)
+  end
+
   if (is_name_like(t) or t.t == 'string') and is_op(n, ':') and not n.sb then
     if n.sa then
       return t.t == 'string' and 'string_key' or 'named'
@@ -1257,6 +1312,9 @@ function Parser:entry_kind()
   if is_op(t, '[') then
     local close = self:matching(self.i)
     local after = close and self.toks[close + 1]
+    if after and is_op(after, '=') and not after.first and self:kind() ~= 'bare' then
+      self:error("a key takes ':' rather than '=', as in [key]: value", after)
+    end
     if after and is_op(after, ':') and not after.sb then
       if not after.sa then
         self:error("add a space after ':' when giving a key", after)
@@ -1375,8 +1433,9 @@ function Parser:starts_bare_args()
   local t = self.t
   if t.first or not t.sb then return false end
   local tt, v = t.t, t.v
-  -- `is_a` is an infix keyword, never the start of bare arguments
-  if tt == 'name' then return v ~= 'is_a' end
+  -- `is_a` is an infix keyword, never the start of bare arguments, and `end` is no
+  -- name, but closes a block in Lua
+  if tt == 'name' then return v ~= 'is_a' and v ~= 'end' end
   if tt == 'number' or tt == 'string' then return true end
   if tt == 'keyword' then
     return v == 'not' or v == 'nil' or v == 'true' or v == 'false'
