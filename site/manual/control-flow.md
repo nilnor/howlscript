@@ -320,7 +320,9 @@ The modifier applies to the whole statement:
   the loop only then, as in the `while` above.
 - **Assignments:** `x = 1 if c` assigns only when `c` holds. Unlike an assignment
   in an `if` block, a new name is declared outside the condition, so it can be used
-  after it, and is `nil` when the condition didn't hold.
+  after it, and is `nil` when the condition didn't hold. It's `nil` in the condition
+  too, so reading it there is an error: write `unpack = unpack or table.unpack`
+  rather than `unpack = table.unpack unless unpack`.
 - **Values:** a modified expression ending a function is returned when the condition
   holds, and nothing otherwise.
 - **Loops:** a `for` modifier runs its statement as the loop's body, so it can't

@@ -584,23 +584,38 @@ function Compiler:stmt_If(s, sink)
   local E = self.E
   E:stmt(s.line)
 
-  -- `x = 1 if c` declares x outside the if, where it can be used
+  -- `x = 1 if c` declares x outside the if, where it can be used, and so do the
+  -- names of a pattern. They're nil until assigned, so neither the condition nor the
+  -- value may read them (see e_Name).
   local inner = s.decorator and s.bodies[1][1]
+  local decls = {}
+  if inner and inner.k == 'Local' then
+    local name = inner.names[1]
+    self:error(format(
+      "'local' can't have an 'if' or 'unless' after it, as '%s' would be local to the condition's body and gone after it; write 'local %s' on a line of its own first",
+      name.v, name.v), inner)
+  end
   if inner and inner.k == 'Assign' and inner.attribs then
     self:error("a statement declaring '<const>' or '<close>' names can't have an 'if' or 'unless' after it, as the names would be set only when it holds", inner)
   end
   if inner and inner.k == 'Assign' then
     local fresh, seen = {}, {}
-    for _, t in ipairs(inner.targets) do
+    local function note(t)
       if t.k == 'Name' and self.scope:is_fresh(t.v) and not seen[t.v] then
         self:check_name(t.v, t)
         fresh[#fresh + 1] = t.v
         seen[t.v] = true
+      elseif t.k == 'Pattern' then
+        for _, entry in ipairs(t.entries) do note(entry.target) end
       end
     end
+    for _, t in ipairs(inner.targets) do note(t) end
     if #fresh > 0 then
       E:w('local ' .. concat(fresh, ', ') .. '; ')
-      self:declare_all(fresh, s)
+      for i, name in ipairs(fresh) do
+        decls[i] = self.scope:declare(name, s.line, s.col)
+        decls[i].assigning, decls[i].modified = self.fn, true
+      end
     end
   end
 
@@ -632,6 +647,7 @@ function Compiler:stmt_If(s, sink)
   end
   E:sp()
   E:w('end')
+  for _, decl in ipairs(decls) do decl.assigning = nil end
 end
 
 -- Rejects a `when` value that's an `and` or `or` after a literal, as in
@@ -886,9 +902,10 @@ end
 -- stmt_Update).
 function Compiler:no_new_names(stmt)
   if stmt.k == 'If' and not stmt.decorator then stmt = stmt.bodies[1][1] end
-  local targets = stmt.k == 'Assign' and stmt.targets
+  local is_local = stmt.k == 'Local'
+  local targets = stmt.k == 'Assign' and stmt.targets or is_local and stmt.names
   local function check(t)
-    if t.k == 'Name' and self.scope:is_fresh(t.v) then
+    if is_local or t.k == 'Name' and self.scope:is_fresh(t.v) then
       self:error(format(
         "'%s' would be a new local of each iteration, gone after it; declare it before the loop with 'local %s'",
         t.v, t.v), t, #t.v)
@@ -2041,6 +2058,11 @@ function Compiler:e_Name(e)
     local fn = self.fn
     while fn ~= nil_in and fn.iife do fn = fn.parent end
     if fn == nil_in then
+      if decl.modified then
+        self:error(format(
+          "'%s' is read in the statement that declares it, where it's the new local and still nil; declare it in a statement of its own first, as in %s = %s for the global",
+          e.v, e.v, e.v), e, #e.v)
+      end
       self:error(format(
         "'%s' is read in its own value, where it's the new local and still nil; assign it in a statement of its own, or rename",
         e.v), e, #e.v)

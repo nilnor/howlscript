@@ -296,6 +296,7 @@ table.concat(visited, ',')")
       assert.match compile_error('last = x for x in *items if x'), "'last' would be a new local"
       assert.match compile_error('a, {b} = x, x for x in *items'), "'a' would be a new local"
       assert.match compile_error('{b} = x for x in *items'), "'b' would be a new local"
+      assert.match compile_error('local b = x for x in *items'), "'b' would be a new local"
 
     it 'assign existing locals, fields and loop variables', ->
       assert.same {3, {true, true, true}, {2, 4, 6}}, {run([[

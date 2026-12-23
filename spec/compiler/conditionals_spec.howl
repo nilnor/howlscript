@@ -167,6 +167,42 @@ describe 'conditionals', ->
         x, y
       ]])}
 
+    it 'declare the names of a pattern outside the condition', ->
+      assert.same {80, 1, 2, nil, 'x'}, {run([[
+        opts = {width: 80, size: {1, 2}}
+        {:width, size: {w, h}} = opts if opts
+        {:height} = opts if false
+        a, {:b} = 'x', {b: 1} if true
+        width, w, h, height, a
+      ]])}
+
+    it 'reject reading a new name in the condition or the value, where it is nil', ->
+      err = compile_error("s = 'é'\nunpack = table.unpack unless unpack")
+      assert.match err, "'unpack' is read in the statement that declares it, where it's the new local and still nil"
+      assert.match err, 'as in unpack = unpack for the global'
+      assert.match err, '^spec:2:30:'
+      assert.match compile_error('tostring = tostring if c'), "'tostring' is read in the statement"
+      assert.match compile_error('{:name} = {name: name} if c'), "'name' is read in the statement"
+      assert.match compile_error('names = [n for n in *names] if c'), "'names' is read in the statement"
+
+    it 'read a name in the condition and the value where it is a local already', ->
+      assert.same {'function', 2, 3}, {run([[
+        tostring = tostring
+        tostring = nil unless tostring
+        n = 1
+        n = n + 1 if n == 1
+        fact = (->
+          fact and 3) if true
+        type(tostring), n, fact()
+      ]])}
+
+    it 'reject local, whose names would be gone after the statement', ->
+      err = compile_error("s = 'é'\nlocal level = 3 if s")
+      assert.match err, "'local' can't have an 'if' or 'unless' after it, as 'level' would be local"
+      assert.match err, "write 'local level' on a line of its own first"
+      assert.match err, '^spec:2:1:'
+      assert.match compile_error('local a, b unless c'), "'local' can't have an 'if' or 'unless' after it"
+
     it 'make `return if c` return nothing when c holds', ->
       assert.same {'early', 'late'}, {run([[
         t = {}

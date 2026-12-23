@@ -1082,7 +1082,12 @@ statement:
 - **Values:** a modified expression at the end of a function is returned when the
   condition holds, so `(v) -> v if v` returns `v`, or nothing.
 - **Statements:** `return x if c` returns only when `c` holds, and `x = 1 if c`
-  assigns only then. It declares `x` outside the condition, where it can be used.
+  assigns only then. It declares `x` outside the condition, where it can be used, and
+  so are the names of a pattern, as in `{:width} = opts if opts`.
+- **New names in an `if`:** such a new name is `nil` until it's assigned, so reading
+  it in the condition or the value is an error, other than in a function there. To
+  give a global a fallback, write `unpack = unpack or table.unpack`. `local` can't
+  have an `if` or `unless` after it, as its names would be gone after the statement.
 - **New names in a `for`:** a `for` modifier runs its statement as the body of the
   loop, so a name it declared would be a local of each iteration. That's an error:
   in `last = x for x in *items`, `last` needs declaring before the loop.
@@ -1098,6 +1103,8 @@ statement:
 ```howl
 label = 'item' if n == 1      -- local label; if n == 1 then label = 'item' end
 print(label)                  -- 'item', or nil
+unpack = table.unpack unless unpack  -- error: 'unpack' is read in the statement that declares it, where it's the new local and still nil; ...
+local level = 3 if ready      -- error: 'local' can't have an 'if' or 'unless' after it, ...
 first = (t) -> t[1] if t      -- returns t[1] when t holds, and nothing otherwise
 fns = [(-> x) for x in *items]  -- a list of functions, one per item
 fns = [-> x for x in *items]    -- error: a one-line function followed by 'for' is unclear here; ...

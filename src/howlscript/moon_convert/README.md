@@ -763,6 +763,7 @@ This compares Howlscript with MoonScript 0.5.0, which the converter reads.
 | A comprehension takes several `for` and `when` clauses: `[{x, y} for x in *xs for y in *ys]` | A single `for`, with at most one filter. Nest `for` loops instead, and combine conditions with `and`. |
 | A negative slice start is an index: `*t[-2,]` loops from -2, over nils first, and `*t[,,-1]` loops over nothing | A negative start counts from the end, so `*t[-2,]` gives the last two values. A negative step needs a start and a stop, as in `*t[-1, 1, -1]`, and is an error without them, or with a negative stop. |
 | A slice can go past the list, over nils: `*t[1, 7]` always loops seven times | It's limited to the list. |
+| `{:width} = opts if opts` declares `width` inside the condition, so it's gone after the statement | It's declared outside, as in `x = 1 if c`. |
 | `x = do ...` gives the value of the block's last statement | An error: a `do` block is a statement. |
 | Parameters and loop variables can shadow locals | An error; rename one of them (see [Scope](../../../REFERENCE.md#scope)). |
 | A class body adds all its members before running its other statements | It runs top to bottom (see [Classes](../../../REFERENCE.md#classes)). |
@@ -801,6 +802,8 @@ Howlscript also reports mistakes that MoonScript 0.5.0 compiles without complain
 - **A new name read in its own value,** where it's declared but still `nil`: outside
   a function in the value, as in `arg = [a for a in *arg]` or
   `tostring, f = tostring, -> 1`.
+- **A new name read in the condition or value of its own assignment,** as in
+  `unpack = table.unpack unless unpack`, where it's the new local and always `nil`.
 - **A one-line function taking the values after it** in an assignment with more
   targets, as in `a, b = -> f(), -> g()`, where `b` gets nothing.
 - **An `and` or `or` after a literal in a `when`,** as in `when 'a' or 'b'`, which
