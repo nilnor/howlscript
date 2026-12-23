@@ -167,6 +167,11 @@ table.concat(visited, ',')")
     assert.match err, 'a negative stop leaves out values at the end, so a negative step needs a positive one'
     assert.match err, '^spec:1:18:'
 
+  it 'reject several variables over *, pointing to ipairs', ->
+    err = compile_error("s = 'é'\nfor i, x in *t do print(i, x)")
+    assert.match err, "a loop over '%*' takes a single variable; for the index too, use ipairs, as in for i, x in ipairs%(list%)"
+    assert.match err, '^spec:2:1:'
+
   it 'reject slices outside of loops', ->
     assert.match compile_error('x = t[1, 2]'), 'slices can only be used in loops'
 

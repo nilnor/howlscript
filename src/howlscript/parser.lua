@@ -769,7 +769,7 @@ function Parser:for_head()
     if is_op(self.t, '*') then
       self:advance()
       if #vars > 1 then
-        self:error("a loop over '*' takes a single variable", t)
+        self:error("a loop over '*' takes a single variable; for the index too, use ipairs, as in for i, x in ipairs(list)", t)
       end
       head = node('ForIn', t, { vars = vars, star = self:expr() })
     else
