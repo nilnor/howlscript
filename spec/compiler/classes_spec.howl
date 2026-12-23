@@ -510,6 +510,26 @@ describe 'classes', ->
         Sub().size = 1
       ]]), "spec:4: super%(%) needs a setter for 'size' in the parent class, which has none"
 
+    it 'raise when a class is created whose method calls super() over a property', ->
+      ok, err = pcall(run, [[
+        class Base
+          get size: => 1
+        class Sub extends Base
+          size: => super() + 1
+      ]])
+      assert.is_false ok
+      assert.match err, "spec:4: 'size' calls super%(%), but it's a property in the parent class; read that with super.size"
+      -- a member in between has replaced the property
+      assert.equals 3, run([[
+        class Base
+          get size: => 1
+        class Middle extends Base
+          size: => 2
+        class Sub extends Middle
+          size: => super() + 1
+        Sub():size()
+      ]])
+
     it 'raise for super.name of a write-only property', ->
       ok, err = pcall(run, [[
         class Base

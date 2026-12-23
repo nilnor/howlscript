@@ -258,6 +258,39 @@ describe 'the linter', ->
         e(1)
       ]])
 
+  describe "a 'new' that never calls super()", ->
+    it "reports one whose parent has, or may have, a constructor", ->
+      message = "this 'new' never calls super(), so the parent's 'new' doesn't run"
+      assert.same {"6:3: #{message}", "8:3: #{message}", "10:3: #{message}"}, lint([[
+        class Base
+          new: => @items = {}
+        class Middle extends Base
+          name: 'é'
+        class Sub extends Middle
+          new: => @x = 1
+        class Other extends require('other')
+          new: => @x = 1
+        class Super extends Base
+          new: => @name = super.name
+        {:Sub, :Other, :Super}
+      ]])
+
+    it 'says nothing of one that calls it, or whose parents have none', ->
+      assert.same {}, lint([[
+        class Base
+          name: 'x'
+        class Middle extends Base
+        class Sub extends Middle
+          new: => @x = 1
+        class Nested extends Sub
+          new: (go) =>
+            run = -> super()
+            run() if go
+        class Under extends Sub
+          @new: => 1
+        {:Nested, :Under}
+      ]])
+
   describe 'a source that does not compile', ->
     it 'gives the compile error rather than warnings', ->
       warnings, err = howlscript.lint('x = 1 +')

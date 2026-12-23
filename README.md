@@ -95,8 +95,9 @@ the token the error is about.
 **Linting:** `howlscript.lint(source, opts)` reports the names worth a second look: a
 local nothing reads, a name that no local declares and no known global provides,
 which is how a name assigned in a block and read after it shows up, and a parameter
-read in its own default or an earlier parameter's, and a call whose values a one-line
-function drops by ending in an `if` around it, as in `-> if c then f(x)`. Each
+read in its own default or an earlier parameter's, a call whose values a one-line
+function drops by ending in an `if` around it, as in `-> if c then f(x)`, and a
+subclass's `new` that never calls `super()`. Each
 warning is `{ kind, name, line, col, len, message }`, in the order they come in the
 source, with the column counting characters, and `name` the name it's about, when
 it's about one. A source that doesn't compile has no warnings to

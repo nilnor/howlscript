@@ -83,8 +83,9 @@ Each warning is a table, `{ kind, name, line, col, len, message }`, in the order
 they come in the source:
 
 - **`kind`** is `unused` (a local nothing reads), `global` (a name that is neither a
-  local nor a known global), `default` (a parameter read in a default) or `dropped`
-  (a call dropped by a one-line function ending in an `if`).
+  local nor a known global), `default` (a parameter read in a default), `dropped`
+  (a call dropped by a one-line function ending in an `if`) or `super` (a `new` that
+  never calls `super()`).
 - **`name`** is the name it's about, when it's about one.
 - **`col`** counts characters, as the messages do, and `len` is the length in bytes
   of what it's about.

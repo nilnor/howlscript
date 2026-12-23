@@ -75,6 +75,29 @@ describe 'switch', ->
     assert.match compile_error("switch s\n  when 1, 'a' or 'b' or 'c' then f()"), "^spec:2:15: 'or' after a literal"
     assert.match compile_error("switch s\n  when nil and x then f()"), "'and' after a literal"
 
+  it 'rejects a literal given twice, which the first takes', ->
+    err = compile_error([[
+      s = 'é'
+      switch s
+        when 'é', 'b' then f()
+        when 'c', "é" then g()
+    ]])
+    assert.match err, "^spec:4:13: 'é' is already given on line 3 of this switch, which takes it first"
+    for src in *{'when 1, 1 then f()', 'when 1 then f()\n  when 0x1 then g()', 'when -1, -1 then f()',
+        'when nil, nil then f()', 'when true then f()\n  when true then g()'}
+      assert.match compile_error("switch s\n  #{src}"), 'is already given on line'
+
+  it 'takes values that are the same only when it runs, and ones of other types', ->
+    assert.same {'number', 'string', 'k'}, {run([[
+      k = 'k'
+      kind = (x) ->
+        switch x
+          when 1 then return 'number'
+          when '1' then return 'string'
+          when 'nil', nil, k, k then return 'k'
+      kind(1), kind('1'), kind('k')
+    ]])}
+
   it 'allows and and or after other expressions', ->
     assert.same {'default', 'b'}, {run([[
       opts, x = {}, false

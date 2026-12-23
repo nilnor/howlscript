@@ -56,7 +56,7 @@ howlscript lint -e 'x = 1'                   # a snippet
 howlscript lint --preset lua,busted spec/*.howl
 ```
 
-It reports three things, one line per warning as `file:line:col: message`:
+It reports these, one line per warning as `file:line:col: message`:
 
 - **a local nothing reads**, as `unused local 'x'`, `unused parameter 'x'` or
   `unused loop variable 'x'`. A local assigned but never read is one too, and `_` is
@@ -77,6 +77,9 @@ It reports three things, one line per warning as `file:line:col: message`:
   in an `if` does. The call is only made, while `(x) -> tostring(x) if x` would
   return its value. A function with a block may end in an `if` for its effects, so
   only the one-line form is reported.
+- **a `new` that never calls `super()`** in a class that extends another, so the
+  parent's `new` doesn't run. It isn't reported when the parent is in the same file
+  and is known to have no `new`.
 
 ```howl
 count = ->

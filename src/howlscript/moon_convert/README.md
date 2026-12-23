@@ -755,6 +755,7 @@ This compares Howlscript with MoonScript 0.5.0, which the converter reads.
 | `x = 1, 2` drops the values without a target | An error. |
 | `x--note` is a comment | A decrement followed by `note`. Write `x -- note`. |
 | `--[[` starts a line comment | An error, as Lua would start a block comment there. Write `-- [[`. |
+| `else if b` | An error: write `elseif b`. |
 | `unless a ... elseif b` | `unless` takes an `else` but no `elseif`. |
 | `if`, `unless` and `switch` are values: `label = if n == 1 then 'item' else 'items'`, `return if c then a else b` | Statements without a value, so using one as a value is an error. Assign or return in the branches. |
 | A function ending in an `if`, `unless`, `switch` or `do` returns the value its body ends with | It returns only what the body returns with `return`, as in Lua: a call ending a branch is only called, and a value there is an error, as it does nothing. A statement modifier at the end, as in `-> f(x) if x`, still passes on its value. |
@@ -792,7 +793,10 @@ Howlscript also reports mistakes that MoonScript 0.5.0 compiles without complain
 - **`...`:** using `...` in a function that doesn't take it.
 - **`self`:** using `@` or `@@` with no `self` around.
 - **`super`:** using `super` outside a class method, or in a class without a parent.
-- **More values than targets,** as in `x = 1, 2`, where the extra values are dropped.
+- **More values than targets,** as in `x = 1, 2`, where the extra values are dropped,
+  and **fewer,** as in `a, b = 1`, unless the last is a call or `...`.
+- **A literal given twice** in the `when`s of a `switch`, where the first takes it.
+- **A loop over a table literal,** as in `for x in {1, 2}`, which fails when it runs.
 - **A name assigned twice in one statement,** as in `a, a = 1, 2` or
   `{:b, x: b} = t`, where Lua doesn't say which value it keeps.
 - **A `not` on the left of a comparison,** as in `not a == b`, which is `(not a) == b`,

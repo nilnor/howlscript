@@ -368,7 +368,8 @@ config = {
 - A nested table needs its braces too: `{a: {b: 1}}`, not `{a: b: 1}`.
 - A key given twice is an error, as the later value would replace the earlier one.
   That covers keys written as a name or a quoted string, so `a: 1` and `'a': 2` are
-  the same key. Other keys, like `[k]` or a string with an interpolation, only have
+  the same key, and as a number or boolean, where positional values have the keys 1,
+  2 and on: `{'a', [1]: 'b'}` gives `[1]` twice. Other keys, like `[k]` or a string with an interpolation, only have
   their value when the code runs, so they aren't checked.
 
 The only place a table can leave out its braces is in the trailing named arguments of
@@ -413,9 +414,10 @@ total += x           -- error: 'total' isn't a local, so this would make one fro
   its values it keeps, except `_`, which takes values to drop:
   `a, a = 1, 2` and `{:x, y: x} = t` are errors, while `_, _, c = f()` takes the
   third value.
-- **Values:** with fewer values than targets, the rest get `nil`, or a call's extra
-  results, as in Lua. More values than targets is an error, as Lua would drop the
-  extra ones: `x = 1, 2`, and `local x = 1, 2` too.
+- **Values:** a call or `...` as the last value gives the rest of the targets its
+  extra results, or `nil`, as in Lua. Otherwise there must be a value for each
+  target, in `local` too: Lua would drop the extra values of `x = 1, 2`, and leave
+  `b` as `nil` in `a, b = 1`, which is written `a, b = 1, nil`.
 - **Update operators:** `+=` and the others, `++` and `--` work on a single target,
   and not on a pattern. They evaluate the target's object and key once. A name
   updated must be a visible local: as a first assignment, `count += 1` would declare
@@ -911,7 +913,7 @@ while busy() do wait()
 
 - **`if`** takes any number of `elseif` branches and an optional `else`. A branch's
   body follows `then` on the same line, or is an indented block, which a `then`
-  ending the line may precede.
+  ending the line may precede. `else if` is an error, as it's `elseif`.
 - **`unless c`** is `if not c`. It takes an `else` branch but no `elseif`.
 - **Conditions** are expressions, not assignments: `if x = f()` is an error. So is a
   string or number as a side of an `and` or `or` in a condition, also of a `while`, a
@@ -942,7 +944,8 @@ lined up, and optionally by an `else` lined up with them.
 
 - **Values:** a `when` takes one or more values, separated by commas. An `and` or
   `or` after a literal is an error there, as in `when 'a' or 'b'`, which is always
-  `'a'` whatever is switched on.
+  `'a'` whatever is switched on, and so is a literal given twice in a `switch`, as
+  the first one takes it.
 - **Matching:** it compares with `==`, with the `when` value on the left. The value
   switched on is evaluated once.
 - **Bodies:** the body follows `then` on the same line, or is an indented block, and
@@ -989,7 +992,8 @@ with window
 ### Loops
 
 - **Numeric:** `for i = start, stop[, step]`, as in Lua.
-- **Generic:** `for a, b in exprs`, as in Lua.
+- **Generic:** `for a, b in exprs`, as in Lua. A table literal there is an error, as
+  it's no iterator: write `for x in *{1, 2}`.
 - **Over a list:** `for x in *list` goes over the values of `list`, from 1 to `#list`,
   with a single loop variable. `list` and its length are taken once, before the loop,
   so values added to `list` in the body aren't visited. A slice limits it:
@@ -1262,6 +1266,8 @@ print(BackPack.count)        -- 1
 - **Metamethods:** `meta {...}` gives the metamethods of the instances (see
   [Metamethods](#metamethods)).
 - **Constructor:** `new` is the constructor. A class without one calls its parent's.
+  One that never calls `super()` leaves the parent's out, which `howlscript lint`
+  warns about.
 - **`super`:**
   - `super(...)` calls the parent's version of the current method: in `new` the
     parent constructor, in a class method `@name:` the parent class's `name`, and in
@@ -1391,7 +1397,8 @@ chunk.empty = true    -- fails when it runs: property 'empty' is read-only
   - The nearest definition of a name is used, whatever its kind: a subclass's member
     replaces its parent's property, both accessors, and a subclass's property its
     parent's member. A method then reads the property it replaces with `super.name`,
-    and a getter calls the method it replaces with `super:name()`.
+    and a getter calls the method it replaces with `super:name()`. A method calling
+    `super()` over a property is an error when the class is created.
 - **Names:**
   - Within one class, a name can't be both a property and a member.
   - `get` and `set` only mean this at the start of a class item, followed by a name

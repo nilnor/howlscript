@@ -197,8 +197,10 @@ local is_meta_field = { __name = true }
 -- looked up raw along the chain of bases, so that the dispatcher of a parent never
 -- runs with the base of a subclass as `self`. It returns the properties table.
 --
--- `__hs_member(base, key, value)` adds a member to the base of a class with a parent,
--- where it replaces an inherited property of that name. `__hs_accessor` gives the
+-- `__hs_member(base, key, value, calls_super)` adds a member to the base of a class with a parent,
+-- where it replaces an inherited property of that name. `calls_super` says that the
+-- member is a method calling super(), which then has no method to call: an error when
+-- the class is created, so that the calls need no check. `__hs_accessor` gives the
 -- parent's accessor for `super()` in one, and `__hs_super` reads `super.key` in a
 -- method, where a property of the parent is read from `self`.
 --
@@ -277,8 +279,12 @@ do
     end
     return props
   end
-  __hs_member = function(b, k, v)
+  __hs_member = function(b, k, v, calls_super)
     local props = rawget(b, '__properties')
+    if calls_super and props and props[k] then
+      k = tostring(k)
+      error("'" .. k .. "' calls super(), but it's a property in the parent class; read that with super." .. k, 2)
+    end
     if props then props[k] = nil end
     rawset(b, k, v)
   end
@@ -709,8 +715,25 @@ function Compiler:check_when_value(v)
   end
 end
 
+-- What a literal is equal to, for finding the same one given twice, and how to show
+-- it, or nil for other expressions. Numbers are their own values, so 1 is 1.0.
+local function literal_value(e)
+  local k = e.k
+  if k == 'Number' and not match(e.v, '[lLiI]$') then
+    return tonumber(e.v), e.v
+  elseif negative_literal(e) then
+    return -negative_literal(e), '-' .. e.e.v
+  elseif k == 'True' or k == 'False' or k == 'Nil' then
+    return k, lower(k)
+  elseif k == 'String' and e.q ~= '[' and #e.parts <= 1 then
+    local text = e.parts[1] or ''
+    if type(text) == 'string' then return "'" .. text, "'" .. text .. "'" end
+  end
+end
+
 function Compiler:stmt_Switch(s, sink)
   local E = self.E
+  local seen = {}
   E:stmt(s.line)
   local subject = s.subject
   local tmp
@@ -734,6 +757,14 @@ function Compiler:stmt_Switch(s, sink)
     local cond
     for _, v in ipairs(clause.values) do
       self:check_when_value(v)
+      local value, shown = literal_value(v)
+      if value then
+        if seen[value] then
+          self:error(format("%s is already given on line %d of this switch, which takes it first",
+            shown, seen[value]), v, #shown)
+        end
+        seen[value] = v.line
+      end
       local test = { k = 'Binop', op = '==', l = v, r = subject, line = v.line }
       cond = cond and { k = 'Binop', op = 'or', l = cond, r = test, line = cond.line } or test
     end
@@ -1870,7 +1901,7 @@ function Compiler:class_member(line, key, value)
     self:expr(key)
     E:w(p and ', ' or '] = ')
   end
-  cls.method = key
+  cls.method, cls.calls_super = key, false
   if value.k == 'Func' then
     -- constructors return nothing
     self:func(value, is_new)
@@ -1878,7 +1909,7 @@ function Compiler:class_member(line, key, value)
     self:expr(value)
   end
   cls.method = nil
-  if p and not is_new then E:w(')') end
+  if p and not is_new then E:w(cls.calls_super and ', true)' or ')') end
 end
 
 -- Classes are laid out as REFERENCE.md's Layout section says. The body runs top to
@@ -1967,6 +1998,11 @@ function Compiler:stmt_Class(s)
       format('__hs_setup(self%s)', own and ', true' or ''))
   end
 
+  -- for the linter: whether the class's parent is known to have no constructor
+  local has_new = false
+  local parent_decl = s.parent and s.parent.k == 'Name' and self.scope:lookup(s.parent.v)
+  local plain_parent = parent_decl and parent_decl.no_constructor
+
   local saved_cls = self.cls
   self.cls = { b = b, p = p }
 
@@ -1989,6 +2025,12 @@ function Compiler:stmt_Class(s)
         members[kn] = item.line
       end
       self:class_member(item.line, item.key, item.value)
+      if kn == 'new' then
+        has_new = true
+        if self.usage and p and item.value.k == 'Func' and not self.cls.calls_super and not plain_parent then
+          self.usage:no_super(item)
+        end
+      end
     elseif item.k == 'meta' then
       for _, entry in ipairs(item.entries) do
         local name = meta_name(entry)
@@ -2046,6 +2088,7 @@ function Compiler:stmt_Class(s)
 
   self.cls = saved_cls
   self:pop_scope()
+  self.scope:lookup(name).no_constructor = not has_new and (not p or plain_parent)
   E:sp()
   E:w('end')
 end
@@ -2257,6 +2300,7 @@ function Compiler:e_Call(e)
     local cls = self:super_cls(fn, true)
     local method = cls.method
     self:need_self(fn)
+    cls.calls_super = true
     if cls.accessor then
       -- in an accessor, the parent's accessor of the same kind
       E:w(format('__hs_accessor(%s, %q, %q)', cls.p, method, cls.accessor))
@@ -2452,13 +2496,24 @@ end
 -- Rejects a key given twice in a table literal or a call's named arguments, where
 -- the later value would silently replace the earlier one.
 function Compiler:check_keys(e)
-  local seen = {}
+  -- names and strings apart from numbers and booleans, as [1] and '1' are two keys
+  local names, others, pos = {}, {}, 0
   for _, entry in ipairs(e.entries) do
-    local k = entry_key(entry)
+    local seen, k, shown = names, entry_key(entry), nil
+    if k then
+      shown = "'" .. k .. "'"
+    elseif entry.k == 'pos' then
+      -- a positional value has the next number as its key
+      pos = pos + 1
+      seen, k, shown = others, pos, format('[%d]', pos)
+    elseif entry.key.k ~= 'String' then
+      seen, k, shown = others, literal_value(entry.key)
+      shown = shown and '[' .. shown .. ']'
+    end
     if k then
       if seen[k] then
-        self:error(format("'%s' is already given on line %d of %s", k, seen[k],
-          e.implicit and 'these named arguments' or 'this table'), entry, #k)
+        self:error(format("%s is already given on line %d of %s", shown, seen[k],
+          e.implicit and 'these named arguments' or 'this table'), entry, seen == names and #k or 1)
       end
       seen[k] = entry.line
     end

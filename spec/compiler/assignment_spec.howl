@@ -34,8 +34,26 @@ describe 'assignment', ->
     assert.same {1, 2, 3, nil, 1, 10, nil}, {run([[
       f = -> 1, 2, 3
       a, b, c, d = f()
-      e, g, h = f(), 10
+      e, g, h = f(), 10, nil
       a, b, c, d, e, g, h
+    ]])}
+
+  it 'rejects fewer values than targets, unless the last can give several', ->
+    err = compile_error("s = 'é'\nwidth, height = 80")
+    assert.match err, 'spec:2:17: 1 value for 2 targets, which leaves the rest nil; give each target a value, as in a, b = 1, nil'
+    for src in *{'local a, b = nil', 'a, b, c = f(), 1', 'a, {:b} = t', 'a, b = (f())', 't.x, t.y = 0',
+        'a <const>, b = 1', 'a, b = x and f()'}
+      assert.match compile_error(src), 'which leaves the rest nil'
+    assert.same {1, 2, 3, 1, 2}, {run([[
+      t = {f: (-> 1, 2)}
+      a, b = t:f()
+      f = (...) ->
+        c, d = ...
+        d
+      with t
+        e, g = :f()
+        t.e, t.g = e, g
+      a, b, f(1, 3), t.e, t.g
     ]])}
 
   it 'swaps values', ->
@@ -133,8 +151,9 @@ describe 'assignment', ->
     it 'takes the function in parentheses, or with a block', ->
       assert.same {1, 2, 3, 4}, {run([[
         a, b = (-> 1), 2
-        c, d = ->
+        c, d = nil, ->
           3, 4
+        c = d
         a(), b, c()
       ]])}
 

@@ -534,8 +534,17 @@ function Parser:decorators(stmt)
   return stmt
 end
 
+-- the expressions that can give several values
+local multi_valued = { Call = true, MethodCall = true, WithCall = true, Vararg = true }
+-- literals and the like that can't be what a generic `for` goes over
+local not_iterators = {
+  Table = true, Comprehension = true, String = true, Number = true, Nil = true,
+  True = true, False = true,
+}
+
 -- Lua drops the values that an assignment has no target for, which is never
--- meant: x = f {a}, b looks like passing b to f.
+-- meant: x = f {a}, b looks like passing b to f. Targets without a value get nil,
+-- which is only plain where the last value is a call or `...`, giving several.
 local function check_value_count(values, n_targets)
   -- a one-line function's body runs to the end of the line, so in
   -- `a, b = -> f(), -> g()` it takes the second function, and b gets nothing
@@ -545,6 +554,10 @@ local function check_value_count(values, n_targets)
     local taken = last.body[1].exprs[2]
     raise(string.format("this one-line function's body runs to the end of the line, taking the values from here on, which leaves %d value%s for %d targets; put the function in parentheses, as in a, b = (-> x), y",
       #values, #values == 1 and '' or 's', n_targets), taken.line, taken.col)
+  end
+  if #values < n_targets and not multi_valued[last.k] then
+    raise(string.format("%d value%s for %d targets, which leaves the rest nil; give each target a value, as in a, b = 1, nil",
+      #values, #values == 1 and '' or 's', n_targets), last.line, last.col)
   end
   if #values <= n_targets then return end
   local extra = values[n_targets + 1]
@@ -667,6 +680,9 @@ function Parser:if_()
       n.bodies[#n.bodies + 1] = self:body('then')
     elseif is_kw(e, 'else') and aligned then
       self:advance()
+      if not unless and is_kw(self.t, 'if') and not self.t.first then
+        self:error("write 'elseif' rather than 'else if'")
+      end
       n.else_body = self:inline_or_block("'else'")
       break
     else
@@ -758,6 +774,12 @@ function Parser:for_head()
       head = node('ForIn', t, { vars = vars, star = self:expr() })
     else
       head = node('ForIn', t, { vars = vars, exprs = self:expr_list() })
+      local e = head.exprs[1]
+      if not_iterators[e.k] then
+        local list = e.k == 'Table' or e.k == 'Comprehension'
+        raise(list and "a table can't be looped over by itself; write 'in *' before it for its values, as in for x in *{1, 2}, or use pairs(...)"
+          or "this value can't be looped over; 'in' takes a function such as pairs(t) gives, or '*' and a list", e.line, e.col)
+      end
     end
   end
 
@@ -917,6 +939,17 @@ function Parser:attrib_at(j)
     and (n.v == 'const' or n.v == 'close') and is_op(c, '>')
 end
 
+-- Reports an attribute at the current token where none can be, as after a pattern,
+-- where it would otherwise read as comparisons.
+function Parser:no_attrib()
+  if not self:attrib_at(self.i) then return end
+  local n = self.toks[self.i + 3]
+  if is_op(n, '=') or is_op(n, ',') or is_closer(n) then
+    self:error(string.format("'<%s>' goes after a plain name being declared, as in max <%s> = 10, not in or after a pattern or a field",
+      self:peek(1).v, self:peek(1).v))
+  end
+end
+
 -- Names to declare, each optionally followed by an attribute, as in
 -- `a <const>, b`. Returns the name tokens, and the attributes' name tokens by the
 -- index of their names, or nil when there are none.
@@ -1044,6 +1077,7 @@ function Parser:expr(limit)
         left.line, left.col, 3)
     end
     if comparisons[op.v] then
+      self:no_attrib()
       if left.k == 'Unop' and left.op == 'not' then
         local hint = (op.v == '==' and 'a != b, or ') or ((op.v == '!=' or op.v == '~=') and 'a == b, or ') or ''
         raise(string.format("'not' binds tighter than '%s', so this is (not a) %s b; write %snot (a %s b)",
@@ -1382,6 +1416,7 @@ function Parser:separator(closer)
     return true
   end
   if t.t == 'eof' then return true end -- reported as unclosed by the caller
+  self:no_attrib()
   self:unexpected(t)
 end
 

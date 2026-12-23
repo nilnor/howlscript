@@ -63,6 +63,15 @@ describe 'tables', ->
     assert.match compile_error('{a: 1, ["a"]: 2}'), "'a' is already given on line 1 of this table"
     assert.match compile_error("{'é': 1, \"é\": 2}"), "1:10: 'é' is already given on line 1 of this table"
 
+  it 'reject a number or boolean key given twice, also as a positional value', ->
+    assert.match compile_error("{'é', [2]: 'a', [2]: 'b'}"), '1:17: %[2%] is already given on line 1 of this table'
+    assert.match compile_error("{'a', [1]: 'b'}"), '%[1%] is already given'
+    assert.match compile_error("{[2]: 'x', 'a', 'b'}"), '1:17: %[2%] is already given'
+    assert.match compile_error('{[true]: 1, [true]: 2}'), '%[true%] is already given'
+    assert.match compile_error('f([1]: 1, [1]: 2)'), '%[1%] is already given on line 1 of these named arguments'
+    assert.same {'a', [0]: 'z', [2]: 'b', ['1']: 'c', [-1]: 'd'},
+      run("{'a', [0]: 'z', [2]: 'b', ['1']: 'c', [-1]: 'd'}")
+
   it 'leave keys alone that only have a value when the code runs', ->
     assert.same {a: 2, [2]: 'x'}, run([[
       k = 'a'

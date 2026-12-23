@@ -56,7 +56,7 @@ local Collector = {}
 Collector.__index = Collector
 
 local function new_collector()
-  return setmetatable({ decls = {}, reads = {}, ended = {}, early = {}, dropped = {} }, Collector)
+  return setmetatable({ decls = {}, reads = {}, ended = {}, early = {}, dropped = {}, supers = {} }, Collector)
 end
 
 -- A read of a parameter in the default of `param`, its own or an earlier one's,
@@ -69,6 +69,12 @@ end
 -- function's body, whose values are dropped (see compiler.lua's dropped_calls).
 function Collector:dropped_call(n, kind)
   self.dropped[#self.dropped + 1] = { node = n, kind = kind }
+end
+
+-- A constructor, the class item `n`, that never calls super(), in a class whose
+-- parent may have one.
+function Collector:no_super(n)
+  self.supers[#self.supers + 1] = n
 end
 
 function Collector:declare(scope, decl)
@@ -196,6 +202,11 @@ local function warn(usage, known, source)
     add('dropped', nil, n.line, n.col, 1, format(
       "this call's values are dropped, as a function ending in an '%s' returns nothing; to return them, write the call with '%s' after it, as in -> f(x) %s c",
       call.kind, call.kind, call.kind))
+  end
+
+  for _, n in ipairs(usage.supers) do
+    add('super', 'new', n.line, n.col, 3,
+      "this 'new' never calls super(), so the parent's 'new' doesn't run")
   end
 
   table.sort(warnings, function(a, b)
