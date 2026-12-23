@@ -174,8 +174,8 @@ print(grey.pack)        -- Seeonee
   called on the same `self`.
 - **`super:m(...)`** calls any of the parent's methods on `self`, as in
   `super:speak()` from another method.
-- **`super.x`** reads `x` from the parent class, and `super` alone is the parent
-  class.
+- **`super.x`** reads `x` from the parent class, also when it's a
+  [property](#properties), and `super` alone is the parent class.
 - **Where:** `super` works in the methods of a class with a parent, including the
   functions inside them. In a class without one it's an error,
   `'super' needs a parent class, given with 'extends'`.
@@ -214,8 +214,9 @@ print(den.leader, den.size)   -- Akela  3
   write-only, and reading it is an error too.
 - **Everywhere:** a property is used through its accessors also inside the class, so
   `@leader = name` in `new` would call the setter.
-- **One kind of name:** a property wins over a member of the same name in a parent
-  class. Within one class, a name can't be both a property and a member.
+- **One kind of name:** within one class, a name can't be both a property and a
+  member. In a subclass, either replaces the other: a member `size: 3` there is used
+  instead of the parent's property.
 
 A subclass inherits its parent's properties. An accessor it gives replaces the
 parent's of the same kind and keeps the other, and in it, `super()` calls the
@@ -342,7 +343,7 @@ test of any value ([Types](@/manual/tour.md#types) has the names): `Wolf() is_a
 also why a class is always given as a value: `x is_a 'Wolf'` would ask whether `x`
 has the Lua type `Wolf`, which nothing does, so it's an error. A class name that
 isn't defined, as when it's misspelt or its module isn't required, is `nil`, and
-`is_a` raises an error when it gets that.
+`is_a` raises an error when it gets that, or a table that isn't a class.
 
 ## From Lua
 

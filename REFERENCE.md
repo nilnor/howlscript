@@ -1265,7 +1265,8 @@ print(BackPack.count)        -- 1
     parent constructor, in a class method `@name:` the parent class's `name`, and in
     an accessor the parent's accessor (see [Properties](#properties));
   - `super:m(...)` calls any parent method on self;
-  - `super.x` reads from the parent class, and `super` alone is the parent class.
+  - `super.x` reads from the parent class, or in a method a
+    [property](#properties) of it from self, and `super` alone is the parent class.
 
   It works in the methods of a class that extends another, including functions
   inside them. A member keyed by an expression evaluates the key again for `super()`.
@@ -1322,11 +1323,11 @@ and `userdata`, and LuaJIT's `cdata`, the type of the values its FFI library
 creates, so `ffi.istype` tells those apart. A string is always a type name, never a
 class, so a string literal on the right must be one of these names: `x is_a 'Wolf'`
 is an error. Anything on the right that is neither a string nor a class, such as the
-`nil` of a misspelt class name, is an error when it runs. It's an operator (not a
-reserved word, so `is_a(x)` still calls a function of that name), and compiles to a
-helper prepended on the first line, with no runtime library to load. Like any binary
-operator, it binds looser than `not`, so `not x is_a C` would test `(not x) is_a C`.
-That's an error: write `not (x is_a C)`.
+`nil` of a misspelt class name or a module's table, is an error when it runs. It's an
+operator (not a reserved word, so `is_a(x)` still calls a function of that name), and
+compiles to a helper prepended on the first line, with no runtime library to load.
+Like any binary operator, it binds looser than `not`, so `not x is_a C` would test
+`(not x) is_a C`. That's an error: write `not (x is_a C)`.
 
 ```howl
 class Animal
@@ -1384,10 +1385,13 @@ chunk.empty = true    -- fails when it runs: property 'empty' is read-only
   - An accessor in a subclass replaces the parent's of the same kind, and keeps the
     other: a subclass that gives only a getter still has its parent's setter.
   - In an accessor, `super()` calls the parent's getter, and `super(value)` its
-    setter.
+    setter. It's an error when it runs if the parent has none.
+  - The nearest definition of a name is used, whatever its kind: a subclass's member
+    replaces its parent's property, both accessors, and a subclass's property its
+    parent's member. A method then reads the property it replaces with `super.name`,
+    and a getter calls the method it replaces with `super:name()`.
 - **Names:**
-  - A property wins over a method or member of the same name, also in a subclass.
-  - Within one class, a name can't be both.
+  - Within one class, a name can't be both a property and a member.
   - `get` and `set` only mean this at the start of a class item, followed by a name
     and a colon. Elsewhere they're ordinary names, so methods named `get:` and `set:`
     still work. Leaving out the colon, as in `get name => ...`, is an error.
@@ -1410,6 +1414,16 @@ class Quiet extends Named
 quiet = Quiet('Ann')
 quiet.name = 'BOB'
 print(quiet.name)                          -- 'bob'
+
+class Circle
+  new: (radius) => @radius = radius
+  get size: => @radius * 2
+
+class Point extends Circle
+  size: 0                                  -- a plain member, replacing the property
+  drawn_size: => super.size                -- the parent's property, read from self
+
+print(Point(3).size, Point(3):drawn_size())  -- 0  6
 ```
 
 ### Metamethods

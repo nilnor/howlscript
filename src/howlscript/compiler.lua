@@ -197,10 +197,15 @@ local is_meta_field = { __name = true }
 -- looked up raw along the chain of bases, so that the dispatcher of a parent never
 -- runs with the base of a subclass as `self`. It returns the properties table.
 --
+-- `__hs_member(base, key, value)` adds a member to the base of a class with a parent,
+-- where it replaces an inherited property of that name. `__hs_accessor` gives the
+-- parent's accessor for `super()` in one, and `__hs_super` reads `super.key` in a
+-- method, where a property of the parent is read from `self`.
+--
 -- A base's parent base is found through its `__class` and that class's `__parent`,
 -- not with getmetatable, which a `__metatable` in the parent's base would answer.
 local CLASS_SUPPORT = string.gsub([[
-local __hs_setup
+local __hs_setup, __hs_member, __hs_accessor, __hs_super
 do
   local rawget, rawset, pairs, type, error, tostring =
     rawget, rawset, pairs, type, error, tostring
@@ -254,17 +259,15 @@ do
   __hs_setup = function(c, own)
     local b, parent, props = rawget(c, '__base'), rawget(c, '__parent'), nil
     local a = parent and rawget(parent, '__base')
+    local inherited = a and rawget(a, '__properties')
+    if inherited then
+      props = {}
+      for k, p in pairs(inherited) do props[k] = p end
+    end
     while a do
       for i = 1, #inherited_keys do
         local k = inherited_keys[i]
         if rawget(b, k) == nil then rawset(b, k, rawget(a, k)) end
-      end
-      local inherited = rawget(a, '__properties')
-      if inherited then
-        props = props or {}
-        for k, p in pairs(inherited) do
-          if props[k] == nil then props[k] = p end
-        end
       end
       a = parent_base(a)
     end
@@ -273,6 +276,32 @@ do
       dispatch(b, props)
     end
     return props
+  end
+  __hs_member = function(b, k, v)
+    local props = rawget(b, '__properties')
+    if props then props[k] = nil end
+    rawset(b, k, v)
+  end
+  local function property(parent, k)
+    local props = rawget(rawget(parent, '__base'), '__properties')
+    return props and props[k]
+  end
+  __hs_accessor = function(parent, k, kind)
+    local p = property(parent, k)
+    local f = p and p[kind]
+    if f == nil then
+      error("super() needs a " .. kind .. "ter for '" .. k .. "' in the parent class, which has none" ..
+        (kind == 'get' and "; read a member with super." .. k .. ", or call a method with super:" .. k .. "()" or ''), 2)
+    end
+    return f
+  end
+  __hs_super = function(parent, self, k)
+    local p = property(parent, k)
+    if p then
+      if p.get == nil then error("property '" .. k .. "' is write-only", 2) end
+      return (p.get(self))
+    end
+    return parent[k]
   end
 end
 ]], '\n%s*', ' ')
@@ -1503,9 +1532,19 @@ function Compiler:targets(list)
       self:check_name(t.v, t)
       self.E:w(t.v)
     else
-      self:expr(t)
+      self:target_expr(t)
     end
   end
+end
+
+-- A target that isn't a name. `super.x` is a field of the parent class when it's
+-- set, unlike when it's read (see e_Field).
+function Compiler:target_expr(t)
+  if t.k == 'Field' and t.obj.k == 'Super' then
+    self:prefix(t.obj)
+    return self.E:w(field(t.name))
+  end
+  self:expr(t)
 end
 
 -- Collects what a pattern assigns as { target, value } pairs, with values reading
@@ -1686,7 +1725,7 @@ function Compiler:stmt_Update(s)
     self:expr_list(values)
     E:w('; ')
   end
-  self:expr(t)
+  self:target_expr(t)
   E:w(' = ')
   self:expr({ k = 'Binop', op = s.op, l = t, r = s.value, op_tok = s.op_tok })
   if #names > 0 then E:w(' end') end
@@ -1825,9 +1864,9 @@ function Compiler:class_member(line, key, value)
   if is_new then
     E:w('self.__init = ')
   elseif type(key) == 'string' then
-    E:w(p and format('%s(%s, %q, ', self:global('rawset'), b, key) or (b .. field(key) .. ' = '))
+    E:w(p and format('__hs_member(%s, %q, ', b, key) or (b .. field(key) .. ' = '))
   else
-    E:w(p and (self:global('rawset') .. '(' .. b .. ', ') or (b .. '['))
+    E:w(p and ('__hs_member(' .. b .. ', ') or (b .. '['))
     self:expr(key)
     E:w(p and ', ' or '] = ')
   end
@@ -1844,7 +1883,7 @@ end
 
 -- Classes are laid out as REFERENCE.md's Layout section says. The body runs top to
 -- bottom, which keeps the lines aligned; since the base may then already have a
--- parent with a __newindex, members are added with rawset.
+-- parent with a __newindex, members are added with rawset, by __hs_member.
 --
 -- Classes with a parent, properties, fallbacks or metamethods use the runtime
 -- support in CLASS_SUPPORT, which extends that layout.
@@ -2132,6 +2171,17 @@ function Compiler:e_Super(e)
 end
 
 function Compiler:e_Field(e)
+  if e.obj.k == 'Super' then
+    -- In a method the parent's x may be a property, read from self. In a class
+    -- method, or where self is the class, it's a field of the parent class.
+    local cls = self:super_cls(e.obj)
+    local decl = self.scope:lookup('self')
+    if cls.method and not cls.static and decl and not decl.class then
+      self:need_self(e.obj)
+      -- in parentheses, so that it's never a tail call, whose errors have no position
+      return self.E:w(format('(__hs_super(%s, self, %q))', cls.p, e.name))
+    end
+  end
   self:prefix(e.obj)
   self.E:w(field(e.name))
 end
@@ -2209,7 +2259,7 @@ function Compiler:e_Call(e)
     self:need_self(fn)
     if cls.accessor then
       -- in an accessor, the parent's accessor of the same kind
-      E:w(cls.p .. '.__base.__properties' .. field(method) .. '.' .. cls.accessor)
+      E:w(format('__hs_accessor(%s, %q, %q)', cls.p, method, cls.accessor))
     elseif method == 'new' and not cls.static then
       E:w(cls.p .. '.__init')
     else
@@ -2568,12 +2618,19 @@ local function compile(stmts, source, target, usage)
     -- a string names a Lua type, `x is_a 'string'`; otherwise an instance's class
     -- is on its base, and we walk it and the parents up to cls. Anything else on
     -- the right, like the nil of a misspelt class, is an error rather than false.
-    lua = "local function __hs_is_a(o, c) " ..
+    -- An instance's class is found raw in its metatable. Another table's __index may
+    -- raise for a missing key, as a strict table's does, so it's called protected.
+    lua = "local function __hs_class_of(o) return o.__class end " ..
+      "local function __hs_is_a(o, c) " ..
       "local tc = type(c) " ..
       "if tc == 'string' then return type(o) == c end " ..
       "if tc ~= 'table' then error('is_a needs a class or a type name on the right, got ' .. tc, 2) end " ..
-      "local p = type(o) == 'table' and o.__class " ..
-      "while p do if p == c then return true end p = p.__parent end " ..
+      "if rawget(c, '__base') == nil then error('is_a needs a class or a type name on the right, got a table that isn\\'t a class', 2) end " ..
+      "if type(o) ~= 'table' then return false end " ..
+      "local m = getmetatable(o) " ..
+      "local p = type(m) == 'table' and rawget(m, '__class') " ..
+      "if m == nil then p = o.__class elseif not p then local ok, v = pcall(__hs_class_of, o) p = ok and v end " ..
+      "while type(p) == 'table' do if p == c then return true end p = rawget(p, '__parent') end " ..
       "return false end " .. lua
   end
   if c.needs_invoke then

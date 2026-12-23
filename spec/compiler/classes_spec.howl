@@ -434,14 +434,91 @@ describe 'classes', ->
         A().name, B().name, Base().name
       ]])}
 
-    it 'win over members of the same name in subclasses', ->
-      assert.equals 'property', run([[
+    it 'are replaced by members of the same name in subclasses, also for their subclasses', ->
+      assert.same {'member', 'set', 'member', 'method', 'dynamic', 'property', 'again'}, {run([[
+        key = 'value'
         class Base
           get value: => 'property'
         class Sub extends Base
           value: 'member'
-        Sub().value
+        class Below extends Sub
+        class Method extends Base
+          value: => 'method'
+        class Dynamic extends Base
+          [key]: 'dynamic'
+        class Again extends Below
+          get value: => 'again'
+        s = Sub()
+        s.value = 'set'
+        Sub().value, s.value, Below().value, Method():value(), Dynamic().value, Base().value,
+          Again().value
+      ]])}
+
+    it 'replace methods of the same name in a parent', ->
+      assert.same {2, 1}, {run([[
+        class Base
+          size: => 1
+        class Sub extends Base
+          get size: => super:size() + 1
+        Sub().size, Base():size()
+      ]])}
+
+    it 'are read from self with super.name in a method', ->
+      assert.same {'<ann>', 'tag', '<ann>', 'class ann'}, {run([[
+        class Base
+          @kind: 'class'
+          get name: => @_name
+          tag: 'tag'
+        class Sub extends Base
+          new: => @_name = 'ann'
+          name: => "<#{super.name}>"
+          show: => super.tag
+          nested: =>
+            f = -> "<#{super.name}>"
+            f()
+          both: => "#{super.kind} #{super.name}"
+        s = Sub()
+        s:name(), s:show(), s:nested(), s:both()
+      ]])}
+
+    it 'leave super.name to the parent class where self is a class, and when it is set', ->
+      assert.same {nil, nil, 'set'}, {run([[
+        class Base
+          get name: => 'property'
+        class Sub extends Base
+          @name: => super.name
+          copy: super.name
+          store: => super.other = 'set'
+        Sub():store()
+        Sub:name(), Sub().copy, Base.other
+      ]])}
+
+    it 'raise for super() in an accessor whose parent has none', ->
+      message = (src) -> select(2, pcall(run, src))
+      assert.match message([[
+        class Base
+          size: => 1
+        class Sub extends Base
+          get size: => super()
+        print(Sub().size)
+      ]]), "spec:4: super%(%) needs a getter for 'size' in the parent class, which has none; read a member with super.size, or call a method with super:size%(%)"
+      assert.match message([[
+        class Base
+          get size: => 1
+        class Sub extends Base
+          set size: (v) => super(v)
+        Sub().size = 1
+      ]]), "spec:4: super%(%) needs a setter for 'size' in the parent class, which has none"
+
+    it 'raise for super.name of a write-only property', ->
+      ok, err = pcall(run, [[
+        class Base
+          set size: (v) => @_size = v
+        class Sub extends Base
+          show: => super.size
+        print(Sub():show())
       ]])
+      assert.match err, "spec:4: property 'size' is write%-only"
 
     it "call the parent's accessor with super()", ->
       assert.same {'<BASE>', 'BASE'}, {run([[
@@ -928,6 +1005,20 @@ describe 'classes', ->
       assert.match err, 'is_a needs a class or a type name on the right, got nil'
       ok, err = pcall(run, '7 is_a 7')
       assert.match err, 'got number'
+      for right in *{'{}', 'string', 'Wolf()'}
+        ok, err = pcall(run, "class Wolf\nx = Wolf() is_a #{right}")
+        assert.is_false ok
+        assert.match err, "spec:2: is_a needs a class or a type name on the right, got a table that isn't a class"
+
+    it 'is false for a table whose __index raises', ->
+      assert.same {false, true, true}, {run([[
+        class Thing
+          meta {__index: (key) => error("no #{key}")}
+        class Locked
+          meta {__metatable: 'locked'}
+        strict = setmetatable({}, {__index: (_, key) -> error("no #{key}")})
+        strict is_a Thing, Thing() is_a Thing, Locked() is_a Locked
+      ]])}
 
     it 'is true of a table with a class chain of its own', ->
       assert.same {true}, {run([[
