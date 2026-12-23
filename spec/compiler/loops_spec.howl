@@ -117,6 +117,43 @@ describe 'loops', ->
     assert.match compile_error('for x in *t[,1,-1] do print(x)'), 'a negative step needs a start and a stop'
     assert.same {'c', 'b'}, run('[x for x in *{"a", "b", "c"}[3, 2, -1]]')
 
+  it 'limit slices to the list, at either end and in both directions', ->
+    -- each slice of a list, and the indexes it visits
+    cases = {
+      {"{'a'}", '-2,', '1'},
+      {"{'a'}", '1, 3', '1'},
+      {"{'a'}", '2, 3', ''},
+      {"{'a'}", '0, 1', '1'},
+      {'{}', '-1,', ''},
+      {'{}', '3, 1, -1', ''},
+      {"{'a', 'b'}", '9, 0, -1', '2,1'},
+      {"{'a', 'b'}", '-1, 2, -1', '2'},
+      {"{'a', 'b'}", '-3, 1, -1', ''},
+      {"{'a', 'b'}", 'n(-5), n(7)', '1,2'},
+      {"{'a', 'b'}", 'n(1), n(-5)', ''},
+      {"{'a', 'b'}", 'n(-9), n(9), n(1)', '1,2'},
+      {"{'a', 'b'}", 'n(5), n(9), n(1)', ''},
+      {"{'a', 'b'}", 'n(9), n(-9), n(-1)', '2,1'},
+      {"{'a', 'b'}", ', 9, n(1)', '1,2'}
+    }
+    for {list, slice, expected} in *cases
+      visited = run("
+n = (x) -> x
+indexes = {a: 1, b: 2}
+visited = {}
+for x in *#{list}[#{slice}]
+  visited[#visited + 1] = tostring(indexes[x or 'none'])
+table.concat(visited, ',')")
+      assert.equals "#{slice}: #{expected}", "#{slice}: #{visited}"
+
+  it 'keep the pace of a slice whose start is before the list', ->
+    assert.same {'a', 'c'}, run('[x for x in *{"a", "b", "c", "d"}[-9,, 2]]')
+
+  it 'reject a negative stop with a negative step', ->
+    err = compile_error("for x in *t['é', -3, -1] do print(x)")
+    assert.match err, 'a negative stop leaves out values at the end, so a negative step needs a positive one'
+    assert.match err, '^spec:1:18:'
+
   it 'reject slices outside of loops', ->
     assert.match compile_error('x = t[1, 2]'), 'slices can only be used in loops'
 

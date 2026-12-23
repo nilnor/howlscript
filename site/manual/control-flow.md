@@ -201,7 +201,8 @@ for name in *pack
 A slice limits a loop over a list to part of it: `*list[start, stop, step]`, where
 each part is optional. Negative values count from the end, as in Python: a start of
 `-2` starts at the second value from the end, and a stop of `-1` stops one value
-before it. Going backwards takes a negative step with both ends given, as in
+before it. A slice is limited to the list, so the last two values of a list with one
+are that one. Going backwards takes a negative step with both ends given, as in
 `*t[-1, 1, -1]`. With `t = {10, 20, 30, 40, 50}`:
 
 | Loop | Goes over |
@@ -212,6 +213,7 @@ before it. Going backwards takes a negative step with both ends given, as in
 | `for x in *t[2, -2]` | 20, 30 |
 | `for x in *t[-2,]` | 40, 50 |
 | `for x in *t[-1, 1, -1]` | 50, 40, 30, 20, 10 |
+| `for x in *t[4, 10]` | 40, 50 |
 
 ```howl
 args = {'run', 'file.howl', '--verbose'}

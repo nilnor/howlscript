@@ -990,9 +990,11 @@ with window
   they default to 1, `#list` and 1. Negative values count from the end, as in Python's
   slices: a start of `-n` starts at the n-th value from the end, `#list + 1 - n`, so
   `*t[-2,]` gives the last two values, and a stop of `-n` stops n values before the
-  end, `#list - n`, so `*t[1, -1]` leaves out the last value. A negative step needs
-  both a start and a stop, as the defaults would give nothing: `*t[-1, 1, -1]` goes
-  backwards. Slices only work here.
+  end, `#list - n`, so `*t[1, -1]` leaves out the last value. A slice is limited to
+  the list, so `*t[1, 10]` and `*t[-10,]` give the whole of a shorter one. A negative
+  step needs both a start and a stop, as the defaults would give nothing:
+  `*t[-1, 1, -1]` goes backwards. The stop is then the last index to visit, so a
+  negative one is an error. Slices only work here.
 - **Destructuring:** loop variables can be patterns: `for {a, b} in *pairs_list`.
 - **Assigning:** the body can assign the loop variables, also in Lua 5.5, which makes
   them constants (see [Lua versions](#lua-versions)).
@@ -1018,10 +1020,12 @@ With `t = {10, 20, 30, 40, 50}`:
 | `for x in *t[-2,]` | 40, 50 |
 | `for x in *t[-3, -1]` | 30, 40 |
 | `for x in *t[-1, 1, -1]` | 50, 40, 30, 20, 10 |
+| `for x in *t[4, 10]` | 40, 50 |
 
 ```howl
 s = t[1, 2]                 -- error: slices can only be used in loops, as in 'for x in *t[2,]'
 for x in *t[,,-1] do f(x)   -- error: a negative step needs a start and a stop, as in *t[-1, 1, -1]
+for x in *t[-1, -3, -1] do f(x)  -- error: a negative stop leaves out values at the end, so a negative step needs a positive one, ...
 ```
 
 ### `goto` and labels

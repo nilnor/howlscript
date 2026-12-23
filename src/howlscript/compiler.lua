@@ -86,6 +86,14 @@ local prefix_kinds = {
 }
 for k in pairs(value_blocks) do prefix_kinds[k] = true end
 
+-- n when e is a negative number literal, -n.
+local function negative_literal(e)
+  if e.k == 'Unop' and e.op == '-' and e.e.k == 'Number' then
+    local n = tonumber(e.e.v)
+    if n and n > 0 then return n end
+  end
+end
+
 local function raw(code)
   return { k = 'Raw', code = code }
 end
@@ -718,18 +726,76 @@ function Compiler:stmt_Do(s, sink)
   E:w('end')
 end
 
--- n when e is a negative number literal, -n.
-local function negative_literal(e)
-  if e.k == 'Unop' and e.op == '-' and e.e.k == 'Number' then
-    local n = tonumber(e.e.v)
-    if n and n > 0 then return n end
-  end
-end
+-- Emits the locals that a slice of `list` needs, and returns the code of the loop's
+-- start, stop and step, if any.
+--
+-- A negative start or stop counts from the end, as in Python: -n starts at the n-th
+-- value from the end, #list + 1 - n, and stops n values before the end, #list - n.
+-- The range is then limited to the list: going forwards, a start before it becomes 1
+-- and a stop after it #list, and going backwards the other way around. What literals
+-- say is worked out here, so only the limits that could apply are in the Lua.
+function Compiler:slice_range(list, start, stop, step)
+  local E = self.E
+  local len = '#' .. list
 
--- The index k before the end of `list`, #list - k.
-local function from_end(list, k)
-  if k == 0 then return '#' .. list end
-  return '#' .. list .. ' - ' .. (k == math.floor(k) and format('%d', k) or tostring(k))
+  -- An end of the range: its code, whether that's a local, whether it could be
+  -- before the list (low) or after it (high), and whether it could be negative.
+  -- `offset` is what a negative value is added to, besides the length.
+  local function range_end(e, what, offset)
+    local n = e.k == 'Number' and not match(e.v, '[lLiI]$') and tonumber(e.v)
+    if n and n >= 1 then return { code = e.v, high = true } end
+    local neg = negative_literal(e)
+    if neg and neg == math.floor(neg) then
+      local back = neg - offset
+      return { code = back == 0 and len or format('%s - %d', len, back), low = true }
+    end
+    local var = self:tmp(what)
+    E:w('; local ' .. var .. ' = ')
+    self:expr(e)
+    return { code = var, is_local = true, low = true, high = true, offset = offset }
+  end
+
+  local from = start and range_end(start, 'min', 1)
+  local to = stop and range_end(stop, 'max', 0)
+  local by, forwards, backwards = nil, true, false
+  if step then
+    if step.k == 'Number' then
+      self:check_number(step)
+      by = step.v
+    elseif negative_literal(step) then
+      by, forwards, backwards = '-' .. step.e.v, false, true
+    else
+      by, backwards = self:tmp('step'), true
+      E:w('; local ' .. by .. ' = ')
+      self:expr(step)
+    end
+  end
+
+  -- limits an end of the range, which can pass the list's start (`low`) or its end
+  -- (`high`) in the direction given for each
+  local function limit(x, what, low, high)
+    low, high = x.low and low, x.high and high
+    if not (low or high or x.offset) then return end
+    if not x.is_local then
+      local var = self:tmp(what)
+      E:w('; local ' .. var .. ' = ' .. x.code)
+      x.code = var
+    end
+    local v = x.code
+    if x.offset then
+      E:w(format('; if %s < 0 then %s = %s%s + %s end', v, v, len, x.offset > 0 and ' + 1' or '', v))
+    end
+    local both = forwards and backwards
+    if low then
+      E:w(format('; if %s%s < 1 then %s = 1 end', both and (by .. low .. ' 0 and ') or '', v, v))
+    end
+    if high then
+      E:w(format('; if %s%s > %s then %s = %s end', both and (by .. high .. ' 0 and ') or '', v, len, v, len))
+    end
+  end
+  if from then limit(from, 'min', forwards and ' >', backwards and ' <') end
+  if to then limit(to, 'max', backwards and ' <', forwards and ' >') end
+  return from and from.code or '1', to and to.code or len, by
 end
 
 -- Emits the head of a loop or comprehension clause, up to and including its 'do',
@@ -771,47 +837,13 @@ function Compiler:loop_head(s, assigned)
     if step and negative_literal(step) and not (start and stop) then
       self:error('a negative step needs a start and a stop, as in *t[-1, 1, -1]', step)
     end
+    if step and negative_literal(step) and negative_literal(stop) then
+      self:error('a negative stop leaves out values at the end, so a negative step needs a positive one, the last index to visit, as in *t[-1, 1, -1]', stop)
+    end
     E:w('do local ' .. list .. ' = ')
     self:expr(star)
-    -- A negative start or stop counts from the end, as in Python: -n starts at the
-    -- n-th value from the end, #list + 1 - n, and stops n values before the end,
-    -- #list - n. Literals are worked out here, and other values when the loop starts.
-    local start_n, stop_n = start and negative_literal(start), stop and negative_literal(stop)
-    local min, max
-    if start and start.k ~= 'Number' and not start_n then
-      min = self:tmp('min')
-      E:w('; local ' .. min .. ' = ')
-      self:expr(start)
-    end
-    if stop and stop.k ~= 'Number' and not stop_n then
-      max = self:tmp('max')
-      E:w('; local ' .. max .. ' = ')
-      self:expr(stop)
-    end
-    E:w('; for ' .. i .. ' = ')
-    if min then
-      E:w(format('%s < 0 and #%s + 1 + %s or %s', min, list, min, min))
-    elseif start_n then
-      E:w(from_end(list, start_n - 1))
-    elseif start then
-      self:expr(start)
-    else
-      E:w('1')
-    end
-    E:w(', ')
-    if max then
-      E:w(format('%s < 0 and #%s + %s or %s', max, list, max, max))
-    elseif stop_n then
-      E:w(from_end(list, stop_n))
-    elseif stop then
-      self:expr(stop)
-    else
-      E:w('#' .. list)
-    end
-    if step then
-      E:w(', ')
-      self:expr(step)
-    end
+    local from, to, by = self:slice_range(list, start, stop, step)
+    E:w('; for ' .. i .. ' = ' .. from .. ', ' .. to .. (by and ', ' .. by or ''))
     E:w(' do')
     local var = s.vars[1]
     local item = list .. '[' .. i .. ']'
@@ -1980,10 +2012,13 @@ end
 function Compiler:e_Nil() self.E:w('nil') end
 function Compiler:e_True() self.E:w('true') end
 function Compiler:e_False() self.E:w('false') end
-function Compiler:e_Number(e)
+function Compiler:check_number(e)
   if not self.target.ffi_numbers and match(e.v, '[lLiI]$') then
     self:error(format("'%s': 64-bit integer and imaginary numbers need LuaJIT", e.v), e, #e.v)
   end
+end
+function Compiler:e_Number(e)
+  self:check_number(e)
   self.E:w(e.v)
 end
 function Compiler:e_Raw(e) self.E:w(e.code) end
