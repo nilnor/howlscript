@@ -2,7 +2,7 @@
   "name": "howlscript",
   "displayName": "Howlscript",
   "description": "Highlighting and editing support for Howlscript, a language that compiles to Lua.",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "publisher": "howlscript",
   "license": "MIT",
   "icon": "icon.png",

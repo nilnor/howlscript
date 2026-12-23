@@ -125,4 +125,4 @@ it writes. Howlscript code can't use them.
 
 ## Its version
 
-`howlscript.version` is the version of Howlscript, as a string such as `0.5.1`.
+`howlscript.version` is the version of Howlscript, as a string such as `0.6.0`.

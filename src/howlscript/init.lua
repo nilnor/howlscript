@@ -130,7 +130,7 @@ local function remove_loader()
 end
 
 return {
-  version = '0.5.1',
+  version = '0.6.0',
   to_lua = to_lua,
   lint = lint,
   loadstring = hs_loadstring,
