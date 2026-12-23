@@ -29,7 +29,7 @@ class Note
   }
 
 count = 0
-count++
+count += 1
 ```
 
 More at [howlscript.io](https://howlscript.io).

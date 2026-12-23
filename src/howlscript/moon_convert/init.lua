@@ -559,8 +559,8 @@ function Conv:prepare_edits()
   local src, kinds = self.src, self.kinds
   self.ins, self.del = {}, {}
 
-  -- a comment touching a name or ']' gets a space, as Howlscript would read the
-  -- -- as a decrement
+  -- a comment touching a name or ']' gets a space, as Howlscript rejects an empty one
+  -- there, which looks like a decrement
   for i = 2, #src do
     if kinds[i] == 'c' and kinds[i - 1] ~= 'c' and find(sub(src, i - 1, i - 1), '[%w_%]]') then
       self:insert_before(i, ' ')

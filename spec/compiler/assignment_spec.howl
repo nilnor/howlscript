@@ -257,7 +257,6 @@ describe 'assignment', ->
       err = compile_error("s = 'é'\nf = ->\n  count += 1")
       assert.match err, "^spec:3:3: 'count' isn't a local, so this would make one from the global 'count'; give it a value first, or update the global through _G.count"
       assert.match compile_error('y or= 3'), "'y' isn't a local"
-      assert.match compile_error('n++'), "'n' isn't a local"
       assert.match compile_error('for x in *items\n  if x\n    total += x'), "'total' isn't a local"
       assert.match compile_error('total += x for x in *items'), "'total' isn't a local"
 
@@ -283,31 +282,11 @@ describe 'assignment', ->
         calls, t[1]
       ]])}
 
-  describe '++ and --', ->
-    it 'increment and decrement', ->
-      assert.same {2, 0, 11}, {run([[
-        a, b = 1, 1
-        t = {n: 10}
-        a++
-        b--
-        t.n++
-        a, b, t.n
-      ]])}
-
-    it 'only follow a name, so not an index, which takes += 1', ->
-      err = compile_error("s = 'é'\nt[1]++")
-      assert.match err, "'%+%+' only follows a name; write %+= 1 here"
-      assert.match err, '^spec:2:5:'
-      -- -- after ] is an error, not a comment, which would make this return t[i]
-      assert.match compile_error('dec = (t, i) -> t[i]--'), "'%-%-' only follows a name; write %-= 1 here"
-      assert.equals 4, run([[
-        t = {3}
-        t[1] += 1
-        t[1]
-      ]])
-
-    it 'are statements, not expressions', ->
-      assert.not_nil compile_error('y = x++')
+  it 'has no ++ and --', ->
+    for src in *{'x++', 't[1]++', 'y = x++', '++x'}
+      assert.match compile_error("x = 1\n#{src}"), "there's no '%+%+' operator; write '%+= 1' to add 1"
+    -- not a comment, which would make this return t[i]
+    assert.match compile_error('dec = (t, i) -> t[i]--'), "there's no '%-%-' operator"
 
   it 'evaluate a value assigned to _, keeping a read for its effect', ->
     assert.same {'a', 'b'}, run([[
@@ -344,7 +323,7 @@ describe 'assignment', ->
       err = compile_error("s = 'é'\nmax <const> = 10\nmax = 11")
       assert.match err, "'max' is a constant, declared with <const> on line 2"
       assert.match err, '^spec:3:1:'
-      for src in *{'max += 1', 'max++', 'f = -> max = 2', '{max} = t', 'max, y = 1, 2'}
+      for src in *{'max += 1', 'f = -> max = 2', '{max} = t', 'max, y = 1, 2'}
         assert.match compile_error("max <const> = 10\n#{src}"), "'max' is a constant"
 
     it 'goes after any of the names an assignment declares, and in local', ->

@@ -36,8 +36,8 @@ describe 'howlscript.lexer', ->
   it 'lexes operators, longest first', ->
     assert.same {
       {'op', '...'}, {'op', '..='}, {'op', '..'}, {'op', '=='}, {'op', '!='}, {'op', '->'},
-      {'op', '=>'}, {'op', '@@'}, {'op', '@'}, {'op', '+='}, {'op', '++'}
-    }, lex('... ..= .. == != -> => @@ @ += ++')
+      {'op', '=>'}, {'op', '@@'}, {'op', '@'}, {'op', '+='}
+    }, lex('... ..= .. == != -> => @@ @ +=')
 
   it 'lexes :: of labels as one operator', ->
     assert.same {{'op', '::'}, {'name', 'done'}, {'op', '::'}}, lex('::done::')
@@ -61,13 +61,23 @@ describe 'howlscript.lexer', ->
     assert.same {{'name', 'x'}, {'op', 'and='}, {'name', 'y'}}, lex('x and= y')
     assert.same {{'name', 'a'}, {'keyword', 'or'}, {'op', '=='}, {'name', 'b'}}, lex('a or==b')
 
+  it 'has no ++', ->
+    err = lex_error("s = 'é'\nx++")
+    assert.match err.message, "^there's no '%+%+' operator; write '%+= 1' to add 1"
+    assert.same {2, 2}, {err.line, err.col}
+
   describe '--', ->
-    it 'is the decrement operator when touching a name or ]', ->
-      assert.same {{'name', 'x'}, {'op', '--'}}, lex('x--')
-      assert.same {{'name', 't'}, {'op', '['}, {'number', '1'}, {'op', ']'}, {'op', '--'}}, lex('t[1]--')
+    it 'is an error touching a name or ] with nothing after it, as a decrement', ->
+      for src in *{'x--', 'x-- \t', 'x--\r\ny = 1', 't[1]--\n', 't.n--'}
+        assert.match lex_error(src).message, "^there's no '%-%-' operator, as '%-%-' starts a comment; write '%-= 1' to subtract 1"
+      err = lex_error("s = 'é' .. x--")
+      assert.same {1, 14}, {err.line, err.col}  -- a byte column
 
     it 'starts a comment otherwise', ->
       assert.same {{'name', 'x'}}, lex('x -- a comment')
+      assert.same {{'name', 'x'}}, lex('x--é')
+      assert.same {{'name', 'x'}}, lex('x --')
+      assert.same {{'name', 't'}, {'op', '['}, {'number', '1'}, {'op', ']'}}, lex('t[1]--note')
       assert.same {{'name', 'x'}}, lex('x\n-- a comment')
       assert.same {{'keyword', 'nil'}}, lex('nil--')
       assert.same {}, lex('-- only a comment')

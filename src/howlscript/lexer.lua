@@ -47,7 +47,7 @@ local ops3 = {
 }
 local ops2 = {
   ['..'] = true, ['=='] = true, ['=>'] = true, ['!='] = true, ['~='] = true,
-  ['<='] = true, ['>='] = true, ['+='] = true, ['++'] = true, ['-='] = true,
+  ['<='] = true, ['>='] = true, ['+='] = true, ['-='] = true,
   ['->'] = true, ['*='] = true, ['/='] = true, ['%='] = true, ['@@'] = true,
   ['//'] = true, ['<<'] = true, ['>>'] = true, ['&='] = true, ['|='] = true,
   ['^='] = true, ['::'] = true,
@@ -424,21 +424,21 @@ function Lexer:run(in_interpolation)
       self.sb = true
     elseif b == byte('-') and byte(src, pos + 1) == byte('-') then
       local prev = self.tokens[#self.tokens]
-      if prev and not self.sb and (prev.t == 'name' or (prev.t == 'op' and prev.v == ']')) then
-        -- '--' touching a name is the decrement operator. Touching ']' it's lexed as
-        -- one too, for the parser to reject, as t[i]-- taken as t[i] and a comment
-        -- would return t[i] at the end of a function
-        self.pos = pos + 2
-        self:add('op', '--', pos, self.line, self.line_start)
-      else
-        -- Lua's block comments would end at their ]], but this one runs to the end
-        -- of the line, taking code after the ]] or leaving the next lines as code
-        if byte(src, pos + 2) == B_LBRACKET and byte(src, pos + 3) == B_LBRACKET then
-          self:error("Howlscript has no block comments, so '--[[' comments out the rest of its line only; start each line of a comment with '--', and write '-- [[' for a comment starting with [[", pos)
-        end
-        self.pos = find(src, '\n', pos, true) or #src + 1
-        self.sb = true
+      -- an empty comment touching a name or ']' is most likely meant as a decrement,
+      -- and x-- ending a function would return x
+      if prev and not self.sb and (prev.t == 'name' or (prev.t == 'op' and prev.v == ']'))
+        and (find(src, '^[ \t\r]*\n', pos + 2) or find(src, '^[ \t\r]*$', pos + 2)) then
+        self:error("there's no '--' operator, as '--' starts a comment; write '-= 1' to subtract 1", pos)
       end
+      -- Lua's block comments would end at their ]], but this one runs to the end
+      -- of the line, taking code after the ]] or leaving the next lines as code
+      if byte(src, pos + 2) == B_LBRACKET and byte(src, pos + 3) == B_LBRACKET then
+        self:error("Howlscript has no block comments, so '--[[' comments out the rest of its line only; start each line of a comment with '--', and write '-- [[' for a comment starting with [[", pos)
+      end
+      self.pos = find(src, '\n', pos, true) or #src + 1
+      self.sb = true
+    elseif b == byte('+') and byte(src, pos + 1) == byte('+') then
+      self:error("there's no '++' operator; write '+= 1' to add 1", pos)
     elseif match(src, '^[%a_]', pos) then
       local stop = select(2, find(src, '^[%a_][%w_]*', pos))
       local word = sub(src, pos, stop)

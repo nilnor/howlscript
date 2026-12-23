@@ -412,8 +412,8 @@ elseif index < 1
   index = 1
 ```
 
-A comment touching a name or `]` gets a space, as Howlscript reads the `--` as a
-decrement there: `x--note` becomes `x --note`. A comment starting with `--[[`, a line
+A comment touching a name or `]` gets a space, as Howlscript rejects an empty one
+there: `x--note` becomes `x --note`. A comment starting with `--[[`, a line
 comment in MoonScript, gets a space after its `--`, as Howlscript rejects `--[[`:
 `--[[ note ]]` becomes `-- [[ note ]]`. Comment lines ending a block stay in it,
 above the closing brackets added after it.
@@ -753,7 +753,7 @@ This compares Howlscript with MoonScript 0.5.0, which the converter reads.
 | `f[[text]]` calls `f` | An error: write `f([[text]])`, or `f [[text]]` in a statement. |
 | `x = f {a}, b` passes `{a}` and `b` to `f` | Only the table is passed, as in Lua, which leaves `b` without a target, so it's an error. Only at the start of a statement does `f {a}, b` pass both. |
 | `x = 1, 2` drops the values without a target | An error. |
-| `x--note` is a comment | A decrement followed by `note`. Write `x -- note`. |
+| `x--` at the end of a line is `x` and an empty comment | An error, as it's most likely meant to subtract 1. Write `x -= 1`, or `x --` for the comment. |
 | `--[[` starts a line comment | An error, as Lua would start a block comment there. Write `-- [[`. |
 | `else if b` | An error: write `elseif b`. |
 | `unless a ... elseif b` | `unless` takes an `else` but no `elseif`. |
@@ -843,8 +843,6 @@ Howlscript also reports mistakes that MoonScript 0.5.0 compiles without complain
 
 ### New
 
-- **`++` and `--`:** `x++` and `t.count--` add or subtract 1, after a name only. They're
-  statements, so `y = x++` is an error.
 - **`local a = value`:** declares and assigns. MoonScript's `local` only declares, and
   `local a = 1` doesn't parse.
 - **`goto` and labels:** as in Lua, `goto done` and `::done::`. MoonScript 0.5.0 has

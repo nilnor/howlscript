@@ -115,7 +115,7 @@ function checkCorpus(grammar) {
 // [line, a token's text, a scope one of its scopes must start with]
 const SCOPES = [
   ['x = 1 -- a note', ' a note', 'comment.line.double-dash'],
-  ['x--', '--', 'keyword.operator.increment'],
+  ['x = t[1]--a note', 'a note', 'comment.line.double-dash'],
   ["s = 'text'", 'text', 'string.quoted.single'],
   ['s = "a #{b} c"', 'a ', 'string.quoted.double'],
   ['s = "a #{b} c"', 'b', 'source.howl'],

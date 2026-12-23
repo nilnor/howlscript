@@ -611,7 +611,7 @@ function Parser:simple_statement()
     return node('Assign', t, { targets = targets, values = values })
   end
 
-  if nt.t == 'op' and (update_ops[nt.v] or nt.v == '++' or nt.v == '--') then
+  if nt.t == 'op' and update_ops[nt.v] then
     if #exprs > 1 then
       self:error("'" .. nt.v .. "' works on a single target", nt)
     end
@@ -619,19 +619,7 @@ function Parser:simple_statement()
     if target.k == 'Pattern' then
       self:error("'" .. nt.v .. "' can't be used with destructuring", nt)
     end
-    if (nt.v == '++' or nt.v == '--') and target.k == 'Index' then
-      -- only after a name, so that a '--' after other code starts a comment, as in Lua
-      self:error(string.format("'%s' only follows a name; write %s= 1 here",
-        nt.v, nt.v == '++' and '+' or '-'), nt)
-    end
     self:advance()
-    if nt.v == '++' or nt.v == '--' then
-      return node('Update', t, {
-        target = target,
-        op = nt.v == '++' and '+' or '-',
-        value = node('Number', nt, { v = '1' }),
-      })
-    end
     self:continuation()
     return node('Update', t, {
       target = target, op = update_ops[nt.v], value = self:expr(), op_tok = nt,

@@ -179,7 +179,7 @@ table.concat(visited, ',')")
     assert.equals 0, run([[
       i = 3
       while i > 0
-        i--
+        i -= 1
       i
     ]])
 
@@ -188,7 +188,7 @@ table.concat(visited, ',')")
       sum = 0
       for i = 1, 3 do sum += i
       n = 0
-      while n < 3 do n++
+      while n < 3 do n += 1
       sum, n
     ]])}
 
@@ -226,7 +226,7 @@ table.concat(visited, ',')")
         f = ->
           i = 0
           while true
-            i++
+            i += 1
             continue if i < 3
             return i
         f()
@@ -264,7 +264,7 @@ table.concat(visited, ',')")
     assert.match compile_error('k = 1\nfor k, v in pairs(t) do print(k)'), "loop variable 'k' shadows"
 
   it 'reject updating a new name, as anywhere', ->
-    assert.match compile_error('while busy()\n  if ready()\n    n++'), "'n' isn't a local"
+    assert.match compile_error('while busy()\n  if ready()\n    n += 1'), "'n' isn't a local"
     assert.match compile_error('for i = 1, 2\n  for j = 1, 2\n    n *= j'), "'n' isn't a local"
 
   it 'allow _ to be reused', ->

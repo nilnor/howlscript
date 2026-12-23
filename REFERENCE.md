@@ -34,16 +34,13 @@ directly. There are no block comments, so `--[[` is an error: in Lua it would st
 one, ending at `]]`, and Howlscript would instead comment out the rest of the line,
 or leave the lines after it as code. A comment starting with `[[` is written `-- [[`.
 
-`--` right after a name is the decrement operator, so a comment after code needs a
-space before it: write `x -- note`, not `x--note`. After `]` it's an error, as `++`
-and `--` only follow a name.
+There are no `++` and `--` operators: write `x += 1` and `x -= 1`. An `x--` or `t[i]--`
+with nothing after it would be an empty comment, and is an error.
 
 ```howl
-x = 1 -- a comment, after a space
-x--             -- decrements x
-t.count--       -- decrements t.count
-t[i]--          -- error: '--' only follows a name; write -= 1 here
-x--note         -- error: unexpected 'note'
+x = 1 -- a comment
+x -= 1--also a comment
+x++             -- error: there's no '++' operator; write '+= 1' to add 1
 y = a --[[ b ]] + c  -- error: Howlscript has no block comments, so '--[[' comments out the rest of its line only; ...
 ```
 
@@ -402,8 +399,6 @@ target in place:
 ```howl
 a, b = 1, 2
 a += 10              -- also -=, *=, /=, //=, %=, ^=, ..=, &=, |=, <<=, >>=, or=, and=
-a++                  -- ++ and -- add or subtract 1
-t.count--
 a, b = b, a
 total += x           -- error: 'total' isn't a local, so this would make one from the global 'total'; ...
 ```
@@ -418,14 +413,13 @@ total += x           -- error: 'total' isn't a local, so this would make one fro
   extra results, or `nil`, as in Lua. Otherwise there must be a value for each
   target, in `local` too: Lua would drop the extra values of `x = 1, 2`, and leave
   `b` as `nil` in `a, b = 1`, which is written `a, b = 1, nil`.
-- **Update operators:** `+=` and the others, `++` and `--` work on a single target,
-  and not on a pattern. They evaluate the target's object and key once. A name
+- **Update operators:** `+=` and the others work on a single target, and not on a
+  pattern. They evaluate the target's object and key once. A name
   updated must be a visible local: as a first assignment, `count += 1` would declare
   a local from the global `count`, which is nearly always a missing first value, so
   it's an error. Give the name a value first, also before a loop that updates it,
   and update a global through `_G`, as in `_G.count += 1` (see
-  [Globals](#globals)). There's none for `~`, as `~=` compares. `++` and `--` only follow a name, as in `x++` and
-  `t.count--`, so an index takes `t[i] += 1`.
+  [Globals](#globals)). There's none for `~`, as `~=` compares.
 - **A statement:** assignment is not an expression. `a = b = 1` is an error, and so is
   `if x = f()`.
 
