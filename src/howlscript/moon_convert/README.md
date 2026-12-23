@@ -804,6 +804,10 @@ Howlscript also reports mistakes that MoonScript 0.5.0 compiles without complain
   `tostring, f = tostring, -> 1`.
 - **A new name read in the condition or value of its own assignment,** as in
   `unpack = table.unpack unless unpack`, where it's the new local and always `nil`.
+- **`nil` or `false` between `and` and `or`,** as in `c and false or b`, which is
+  always `b`.
+- **A string or number as a side of an `and` or `or` in a condition,** as in
+  `if x == 'a' or 'b'`, which always holds.
 - **A one-line function taking the values after it** in an assignment with more
   targets, as in `a, b = -> f(), -> g()`, where `b` gets nothing.
 - **An `and` or `or` after a literal in a `when`,** as in `when 'a' or 'b'`, which

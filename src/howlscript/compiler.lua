@@ -620,6 +620,7 @@ function Compiler:stmt_If(s, sink)
   end
 
   for i, cond in ipairs(s.conds) do
+    self:check_condition(cond)
     if i == 1 then
       E:w('if ')
     else
@@ -648,6 +649,20 @@ function Compiler:stmt_If(s, sink)
   E:sp()
   E:w('end')
   for _, decl in ipairs(decls) do decl.assigning = nil end
+end
+
+-- Rejects a string or number as a side of the `and`s and `or`s of a condition, as in
+-- `if mode == 'a' or 'b'`: it's always true, where another comparison was likely
+-- meant. nil, true and false are left alone, being plain in what they do.
+function Compiler:check_condition(e, side)
+  if e.k == 'Binop' and (e.op == 'or' or e.op == 'and') then
+    self:check_condition(e.l, true)
+    self:check_condition(e.r, true)
+  elseif e.k == 'Paren' or (e.k == 'Unop' and e.op == 'not') then
+    self:check_condition(e.e, side)
+  elseif side and (e.k == 'String' or e.k == 'Number' or negative_literal(e)) then
+    self:error("this literal is always true as a condition, as 'and' and 'or' don't repeat the comparison before them; write each one out, as in x == 'a' or x == 'b'", e)
+  end
 end
 
 -- Rejects a `when` value that's an `and` or `or` after a literal, as in
@@ -837,6 +852,7 @@ function Compiler:loop_head(s, assigned)
     self:bind(var, s.var_tok, 'loop variable')
     return 1
   elseif s.k == 'While' then
+    self:check_condition(s.cond)
     E:w('while ')
     self:expr(s.cond)
     E:w(' do')
@@ -969,6 +985,7 @@ function Compiler:lower_comprehension(c, sink)
   for _, clause in ipairs(c.clauses) do
     E:sp(clause.line)
     if clause.k == 'filter' then
+      self:check_condition(clause.cond)
       E:w(clause.unless and 'if not ' or 'if ')
       self:expr(clause.cond, clause.unless and UNARY or nil)
       E:w(' then')
@@ -2281,6 +2298,14 @@ end
 function Compiler:e_Binop(e, min)
   local E = self.E
   local op = e.op == '!=' and '~=' or e.op
+
+  -- `c and nil or b` never gives its middle value
+  local mid = op == 'or' and e.l.k == 'Binop' and e.l.op == 'and' and e.l.r
+  if mid and (mid.k == 'Nil' or mid.k == 'False') then
+    self:error(format(
+      "'%s' between 'and' and 'or' is never the result, so this always gives the value after 'or'; assign the values in an 'if' statement, or use 'not'",
+      lower(mid.k)), mid, #mid.k)
+  end
 
   if bit_functions[op] and self:bitwise(e) ~= 'operators' then
     -- a chain of the same operator is a single call: `a | b | c` as bor(a, b, c)

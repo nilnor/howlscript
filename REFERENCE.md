@@ -147,7 +147,8 @@ than unary minus, and the bitwise operators bind tighter than comparisons, unlik
 in C. Two forms that Lua takes are errors, as they're nearly always mistakes: a
 `not` on the left of a comparison, which negates only the value next to it, and
 comparisons chained like `0 < x < 10`, which compare the first one's boolean.
-Parentheses write either on purpose.
+Parentheses write either on purpose. `nil` or `false` between `and` and `or` is an
+error too: `c and false or b` always gives `b`, as the `false` is never the result.
 
 ```howl
 y = -2^2              -- -(2^2), which is -4
@@ -157,6 +158,7 @@ if not name == 'main' -- error: 'not' binds tighter than '==', so this is (not a
 if 0 < x < 10         -- error: comparisons don't chain, so this compares the boolean before '<'; write a < b and b < c
   ok()
 f = (not a) == b      -- the explicit form
+quiet = on and false or true  -- error: 'false' between 'and' and 'or' is never the result, so this always gives the value after 'or'; ...
 ```
 
 Assignment and its update operators are statements (see
@@ -909,7 +911,10 @@ while busy() do wait()
   body follows `then` on the same line, or is an indented block, which a `then`
   ending the line may precede.
 - **`unless c`** is `if not c`. It takes an `else` branch but no `elseif`.
-- **Conditions** are expressions, not assignments: `if x = f()` is an error.
+- **Conditions** are expressions, not assignments: `if x = f()` is an error. So is a
+  string or number as a side of an `and` or `or` in a condition, also of a `while`, a
+  modifier or a filter: in `if mode == 'a' or 'b'`, the `'b'` is always true. Write
+  each comparison out: `if mode == 'a' or mode == 'b'`.
 - **No value:** `if`, `unless` and `switch` are statements, and give no value. So
   `label = if n == 1 then 'item' else 'items'` is an error: assign or return in the
   branches instead, or use `and` and `or` when the value can't be false or nil:

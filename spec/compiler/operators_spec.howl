@@ -50,7 +50,17 @@ describe 'operators', ->
 
   it 'give the value of an operand with and and or', ->
     assert.same {1, false, 2, 'd'}, {run([[
-      nil or 1, false and 1, 1 and 2, nil and nil or 'd'
+      nil or 1, false and 1, 1 and 2, nil and 1 or 'd'
+    ]])}
+
+  it 'reject nil and false between and and or, which are never the result', ->
+    err = compile_error("s = 'é'\nx = s and nil or 'b'")
+    assert.match err, "'nil' between 'and' and 'or' is never the result, so this always gives the value after 'or'"
+    assert.match err, '^spec:2:11:'
+    assert.match compile_error('x = on and false or true'), "'false' between 'and' and 'or'"
+    assert.match compile_error('f(a and b and nil or c)'), "'nil' between 'and' and 'or'"
+    assert.same {1, nil}, {run([[
+      (true and nil) or 1, true and (nil or nil)
     ]])}
 
   it 'keep the grouping of the source', ->

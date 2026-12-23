@@ -245,5 +245,27 @@ describe 'conditionals', ->
     assert.match compile_error('while x = f()\n  print(x)'), 'assignment is not an expression'
     assert.match compile_error('with x = f()\n  print(x)'), 'assignment is not an expression'
 
+  it 'reject a string or number as a side of and or or in a condition', ->
+    err = compile_error("s = 'é'\nif s == 'é' or 'b' then f()")
+    assert.match err, 'this literal is always true as a condition'
+    assert.match err, '^spec:2:16:'
+    for src in *{"if x == 1 or 2 then f()", "f() if x != 'a' and 'b'", "f() unless x == 'a' or 'b'",
+        "while x == 'a' or 'b' do f()", "if 'a' or x then f()", "if not (x == 1 or -1) then f()",
+        "if a then f() elseif x == 1 or 2 then g()", "y = [x for x in *t if x == 1 or 2]",
+        "f(x) for x in *t unless x == 1 or 2", "if x == 1 or \"\#{y}\" then f()"}
+      assert.match compile_error(src), 'this literal is always true as a condition'
+
+  it 'take literals that are compared, passed on or plain in what they do', ->
+    assert.same {1, 2, 3, 4}, {run([[
+      x = 'a'
+      a = 1 if (x or 'b') == 'a'
+      b = 2 if x == 'a' or x == 'b'
+      c = 3 if x and true
+      d = x == 'b' and 'no' or 4
+      while 1
+        break
+      a, b, c, d
+    ]])}
+
   it 'need then or a block', ->
     assert.match compile_error('if x print(x)'), "expected 'then' or an indented block"
